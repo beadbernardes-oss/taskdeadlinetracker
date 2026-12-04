@@ -14,8 +14,8 @@
  */
 
 const OKR_ENDPOINT = 'https://bskbumrpbbyujlutlipa.supabase.co/functions/v1/okr-ingest';
-const CITY_COL = { 'Brasília': 1, 'Belo Horizonte': 2, 'Fortaleza': 3, 'Curitiba': 4 }; // X, Y, F, C (coluna "City" do Tracker)
-const CITY_TAGS = ['x', 'y', 'f', 'c']; // como as cidades aparecem nos cabeçalhos da Summary, na ordem do CITY_COL
+const CITY_COL = { 'Brasília': 1, 'Belo Horizonte': 2, 'Fortaleza': 3, 'Curitiba': 4, 'Goiânia': 5 }; // X, Y, F, C, G (coluna "City" do Tracker)
+const CITY_TAGS = ['x', 'y', 'f', 'c', 'g']; // como as cidades aparecem nos cabeçalhos da Summary, na ordem do CITY_COL
 const NC = CITY_TAGS.length + 1; // posições nos números: 0 = Total, depois uma por cidade
 
 /** Cria os gatilhos (mudança na planilha + a cada hora) e envia agora. */
@@ -91,7 +91,7 @@ function buildOkr() {
   const ss = SpreadsheetApp.getActive();
   const sum = sheet('Summary').getDataRange().getDisplayValues();
 
-  // Executive view (linhas 2 a 24): colunas Total, X, Y, F, C, achadas pelo cabeçalho "Executive view"
+  // Executive view (linhas 2 a 24): colunas Total, X, Y, F, C, G, achadas pelo cabeçalho "Executive view"
   const EXEC = {
     merchants: 'Merchants in list', orders: 'Estimated orders', covered: 'Merchants covered by discovery',
     pos: 'Merchants with a POS found', integrated: 'Merchants on a POS integrated with Keeta', gap: 'Merchants on a POS not integrated (gap)',
@@ -107,7 +107,7 @@ function buildOkr() {
   const exec = {};
   Object.keys(EXEC).forEach((k) => { const r = execRows[findRow(execRows, EXEC[k])]; exec[k] = execCols.map((c) => num(r[c])); });
 
-  // Gap list: do cabeçalho "Willingness" até "Total gap merchants"; m e o = merchants e pedidos por cidade (X, Y, F, C)
+  // Gap list: do cabeçalho "Willingness" até "Total gap merchants"; m e o = merchants e pedidos por cidade (X, Y, F, C, G)
   let h = sum.findIndex((r) => norm(r[0]) === 'willingness');
   if (h < 0) throw new Error('Cabeçalho da gap list não encontrado na Summary');
   const gh = sum[h];

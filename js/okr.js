@@ -12,7 +12,7 @@ let CITIES = ['Total', 'X', 'Y', 'F'];
 let CI = [1, 2, 3]; // posições das cidades, sem o Total
 const setCities = (d) => {
   const n = d.exec?.merchants?.length || 4;
-  CITIES = (d.cities && d.cities.length === n ? d.cities : ['Total', 'X', 'Y', 'F', 'C'].slice(0, n));
+  CITIES = (d.cities && d.cities.length === n ? d.cities : ['Total', 'X', 'Y', 'F', 'C', 'G'].slice(0, n));
   CI = CITIES.map((_, i) => i).slice(1);
 };
 const cityList = () => CI.map((i) => CITIES[i]).join(', ');
@@ -192,7 +192,7 @@ function StoresSection({ s1, kr }) {
     <div class="ok-card">
       <div class="ok-tablewrap"><table class="ok-table ok-mt ok-s1">
         <thead>
-          <tr class="grp-h"><td></td>${CITIES.map((x) => html`<th scope="colgroup" colspan="2">${x === 'Total' ? `Total (${CI.map((i) => CITIES[i]).join(' + ')})` : `City ${x}`}</th>`)}</tr>
+          <tr class="grp-h"><td></td>${CITIES.map((x) => html`<th scope="colgroup" colspan="2">${x === 'Total' ? (CI.length > 4 ? `Total (${CI.length} cities)` : `Total (${CI.map((i) => CITIES[i]).join(' + ')})`) : `City ${x}`}</th>`)}</tr>
           <tr><th scope="col">Metric</th>${CITIES.map((x) => html`<th scope="col" class="num">${x} – Stores</th><th scope="col" class="num">${x} – Orders</th>`)}</tr>
         </thead>
         <tbody>
@@ -344,7 +344,7 @@ function LaunchSection({ s4, u }) {
     ${!u.okrS4Hidden && html`<div id="ok-sec-4" class="ok-battle-wrap">
       <p class="muted small ok-lead"><b>Secure to launch:</b> SKA Classic or Local Heroes with ${TRIG4.ska}%+ of their est. orders covered, or SMB with ${TRIG4.smb}%+.</p>
       <${Legend} groups=${[{ title: 'Orders covered', items: [{ label: 'Integrated PDV', cls: 'v-good' }, { label: 'Printer', cls: 'v-good-hatch' }, { label: 'Trigger', cls: 'lg-line' }] }]} />
-      <div class="ok-battle" style=${`--n:${cities.length};--n2:${cities.length > 3 ? 2 : cities.length}`}>${cities.map((i) => { const ok = ready(i); const pass = passing(i);
+      <div class="ok-battle" style=${`--n:${cities.length > 4 ? 3 : cities.length};--n2:${cities.length > 3 ? 2 : cities.length}`}>${cities.map((i) => { const ok = ready(i); const pass = passing(i);
         return html`<article class=${`ok-bc-card ${ok ? 'is-secure' : ''}`}>
           <header class="bc-head">
             <h3>City ${CITIES[i]}</h3>
