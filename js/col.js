@@ -280,6 +280,8 @@ export function Col() {
   const vendors = useMemo(() => (res ? res.vendors.filter((v) => v.timeout > 0).sort((a, b) => b.timeout - a.timeout || b.paid - a.paid) : []), [res]);
 
   const emptyMsg = () => {
+    // A busca não achou nenhuma loja: dizer isso, e não "sem cancelamentos"
+    if (applied.q && !res.shops) return `No ${BY_NOUN[applied.by] || 'merchant'} matches “${applied.q}”. Check the ID or name.`;
     const what = `No ${cat === 'all' ? '' : `${CAT_LABEL[cat]} `}cancellations`;
     const where = [vendor && `at ${vendor} stores`, applied.q && `for “${applied.q}”`].filter(Boolean).join(' ');
     const tip = applied.q ? ` Check the ${BY_NOUN[applied.by] || 'merchant'} ID or name, or widen the dates.` : ' Try a wider date range.';
@@ -338,7 +340,7 @@ export function Col() {
     ${!res ? html`<div class="col-kpis" aria-busy="true">${[0, 1, 2, 3, 4].map(() => html`<div class="col-kpi col-skel-kpi" />`)}</div>` : html`
     <div class=${`col-kpis ${busy ? 'is-busy' : ''}`}>
       <div class="col-kpi"><span>API Orders</span><b>${n0(kpi.paid)}</b><small>Paid orders received by API in ${n0(kpi.shops)} ${kpi.shops === 1 ? 'store' : 'stores'}</small></div>
-      <div class="col-kpi" data-c="timeout"><span>Timeout Cancelled Orders</span><b>${n0(kpi.timeout)}</b><small>In ${n0(kpi.timeoutStores)} ${kpi.timeoutStores === 1 ? 'store' : 'stores'} · ${p1(pct(kpi.timeout, kpi.all))} of all cancellations</small></div>
+      <div class="col-kpi" data-c=${kpi.timeout ? 'timeout' : null}><span>Timeout Cancelled Orders</span><b>${n0(kpi.timeout)}</b><small>In ${n0(kpi.timeoutStores)} ${kpi.timeoutStores === 1 ? 'store' : 'stores'} · ${p1(pct(kpi.timeout, kpi.all))} of all cancellations</small></div>
       <div class="col-kpi"><span>Merchant Cancelled Orders</span><b>${n0(kpi.merchant)}</b><small>In ${n0(kpi.merchantStores)} ${kpi.merchantStores === 1 ? 'store' : 'stores'} · ${p2(pct(kpi.merchant, kpi.paid))} of API orders</small></div>
       <div class="col-kpi"><span>No Payment Cancelled Orders</span><b>${n0(kpi.nopay)}</b><small>Never paid, so the store never got them</small></div>
       <div class="col-kpi"><span>Timeout Cancellation Rate</span><b>${p2(pct(kpi.timeout, kpi.paid))}</b><small>Timeout cancelled orders ÷ API orders</small></div>

@@ -1095,7 +1095,8 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--text) !impo
   .col-bar { padding: 12px; }
   .col-f, .col-f select, .col-dr-btn, .col-go { width: 100%; }
   .col-f-q { flex-basis: 100%; }
-  .col-seg { display: flex; overflow-x: auto; max-width: 100%; }
+  .col-f-cat .col-seg { align-self: stretch; display: flex; overflow-x: auto; }
+  .col-seg button { flex: 1 1 auto; padding: 5px 4px; font-size: 12.5px; }
   .col-dr-pop, .col-dr-pop.to-left { position: fixed; left: 12px; right: 12px; top: auto; bottom: 76px; grid-template-columns: 1fr; }
   .col-dr-presets { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--border); }
   .col-dr-note { flex-basis: 100%; margin: 0; }
