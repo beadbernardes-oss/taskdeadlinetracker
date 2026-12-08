@@ -26,9 +26,9 @@ const DEFS = [
   ['Merchant', 'Paid order cancelled by the store.'],
   ['No payment', 'The order was never paid (payment failed, timed out or the customer gave up). The store never received it.'],
   ['Other', 'Paid order cancelled by the customer, customer service, the courier or the system for any other reason.'],
-  ['API orders', 'Orders paid through the API in the period.'],
-  ['Timeout rate', 'Timeout API ÷ API orders. Shown for stores with at least 20 API orders and vendors with at least 200.'],
-  ['Paid cancel rate', 'Paid orders cancelled (everything except No payment) ÷ API orders.'],
+  ['API orders', 'PAID orders received through the API in the period. Orders that were never paid (No payment) are not counted.'],
+  ['Timeout rate', 'PAID orders cancelled by timeout ÷ PAID API orders. Shown for stores with at least 20 paid API orders and vendors with at least 200.'],
+  ['Paid cancel rate', 'PAID orders cancelled (every category except No payment) ÷ PAID API orders.'],
   ['Paused', 'The store is paused on Keeta today.'],
 ];
 const CAT_LABEL = { timeout: 'Timeout API', merchant: 'Merchant', nopay: 'No payment', other: 'Other' };
@@ -251,7 +251,7 @@ const COLS = [
   { key: 'nopay', label: 'No payment', tip: 'Order was never paid' },
   { key: 'rate', label: 'Paid cancel rate', tip: 'Paid orders cancelled ÷ API orders' },
 ];
-const TRATE_COL = { key: 'trate', label: 'Timeout rate', tip: 'Timeout API ÷ API orders (stores with at least 20 API orders)' };
+const TRATE_COL = { key: 'trate', label: 'Timeout rate', tip: 'Paid orders cancelled by timeout ÷ paid API orders (stores with at least 20 paid API orders)' };
 const VCOLS = [
   { key: 'timeoutShops', label: 'Stores with timeout' },
   { key: 'timeout', label: 'Timeout API' },
