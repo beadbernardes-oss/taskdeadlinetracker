@@ -176,13 +176,12 @@ function Orders({ store, range, cat }) {
   if (!list.length) return html`<div class="col-orders"><p class="col-note">No ${cat === 'all' ? '' : `${CAT_LABEL[cat]} `}cancellations for this store in the period.</p></div>`;
   return html`<div class="col-orders">
     <table class="col-otable">
-      <thead><tr><th>Order ID</th><th>${multiDay ? 'Ordered' : 'Ordered at'}</th><th>Cancelled at</th><th class="num">After</th><th>Cancellation reason</th><th>Cancelled by</th></tr></thead>
+      <thead><tr><th>Order ID</th><th>${multiDay ? 'Ordered' : 'Ordered at'}</th><th class="num">Cancelled after</th><th>Reason</th><th>Cancelled by</th></tr></thead>
       <tbody>${list.map((o) => { const m = minsBetween(o.order_ts, o.cancel_ts); return html`<tr>
         <td class="mono">${o.order_id}</td>
         <td class="mono">${multiDay && html`<span class="muted">${dayLabel(o.dt, false)} · </span>`}${hhmm(o.order_ts)}</td>
-        <td class="mono">${hhmm(o.cancel_ts)}</td>
-        <td class="num mono">${m == null ? '–' : `${m} min`}</td>
-        <td><span class="col-tag" data-c=${o.cat}>${CAT_LABEL[o.cat]}</span> ${reasonOf(o)}</td>
+        <td class="num mono" title=${o.cancel_ts ? `Cancelled at ${hhmm(o.cancel_ts)}` : ''}>${m == null ? '–' : `${m} min`}</td>
+        <td>${cat === 'all' && html`<span class="col-tag" data-c=${o.cat}>${CAT_LABEL[o.cat]}</span> `}${reasonOf(o)}</td>
         <td class="muted">${BY[o.initiator] || '–'}</td>
       </tr>`; })}</tbody>
     </table>
@@ -327,7 +326,7 @@ export function Col() {
         </div>
       </div>
       <p class="col-fresh">
-        ${meta && html`${n0(meta.shops)} stores receiving orders by API, Cooperating or Paused · data through ${dayLabel(meta.to)} · synced ${ago(meta.syncedAt)}.`}
+        ${meta && html`${n0(meta.shops)} API stores (Cooperating or Paused) · data through ${dayLabel(meta.to)} · synced ${ago(meta.syncedAt)}`}
         ${applied && (applied.from !== range.from || applied.to !== range.to || applied.by !== by || (applied.q || '') !== q.trim()) && html` <b>Press Search to apply the new filters.</b>`}
       </p>
     </form>
@@ -340,7 +339,7 @@ export function Col() {
       <div class="col-kpi" data-c="timeout"><span>Timeout Cancelled Orders</span><b>${n0(kpi.timeout)}</b><small>In ${n0(kpi.timeoutStores)} ${kpi.timeoutStores === 1 ? 'store' : 'stores'} · ${p1(pct(kpi.timeout, kpi.all))} of all cancellations</small></div>
       <div class="col-kpi"><span>Merchant Cancelled Orders</span><b>${n0(kpi.merchant)}</b><small>In ${n0(kpi.merchantStores)} ${kpi.merchantStores === 1 ? 'store' : 'stores'} · ${p2(pct(kpi.merchant, kpi.paid))} of API orders</small></div>
       <div class="col-kpi"><span>No Payment Cancelled Orders</span><b>${n0(kpi.nopay)}</b><small>Never paid, so the store never got them</small></div>
-      <div class="col-kpi" data-c="timeout"><span>Timeout Cancellation Rate</span><b>${p2(pct(kpi.timeout, kpi.paid))}</b><small>Timeout cancelled orders ÷ API orders</small></div>
+      <div class="col-kpi"><span>Timeout Cancellation Rate</span><b>${p2(pct(kpi.timeout, kpi.paid))}</b><small>Timeout cancelled orders ÷ API orders</small></div>
     </div>
 
     ${vendors.length > 0 && html`<section class="col-card">
@@ -363,7 +362,7 @@ export function Col() {
         <h3>Cancelled orders by store</h3>
         ${vendor && html`<span class="chip">${vendor}<button type="button" class="chip-x" aria-label=${`Remove the ${vendor} filter`} onClick=${() => setVendor(null)}><${Icon} n="x" s=${12} /></button></span>`}
         <span class="grow" />
-        <span class="small muted">${n0(kpi.shown)} ${kpi.shown === 1 ? 'record' : 'records'} · ${n0(rows.length)} ${rows.length === 1 ? 'store' : 'stores'}</span>
+        <span class="small muted">${n0(kpi.shown)} cancelled ${kpi.shown === 1 ? 'order' : 'orders'} · ${n0(rows.length)} ${rows.length === 1 ? 'store' : 'stores'}</span>
       </div>
       ${!rows.length ? html`<p class="col-note">${emptyMsg()}</p>` : html`
       <div class="col-tablewrap"><table class=${`col-table col-stable ${busy ? 'is-busy' : ''}`}>

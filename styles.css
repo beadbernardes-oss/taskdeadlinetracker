@@ -1074,10 +1074,10 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--text) !impo
 
 /* Pedidos da loja */
 .col-orow > td { padding: 0 !important; background: var(--surface-2); }
-.col-orders { padding: 8px 16px 12px 56px; }
+.col-orders { padding: 2px 16px 10px 56px; }
 .col-orders .col-note { margin: 6px 0; }
-.col-otable { width: 100%; border-collapse: collapse; font-size: 12.5px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; }
-.col-otable th, .col-otable td { padding: 7px 10px; border-top: 1px solid var(--border); text-align: left; vertical-align: top; }
+.col-otable { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.col-otable th, .col-otable td { padding: 6px 10px 6px 0; border-top: 1px solid var(--border); text-align: left; vertical-align: top; }
 .col-otable thead th { border-top: 0; font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
 .col-otable .num { text-align: right; white-space: nowrap; }
 .col-tag { display: inline-block; font-size: 11px; font-weight: 650; letter-spacing: .02em; text-transform: uppercase; border-radius: 6px; padding: 0 6px; line-height: 19px; margin-right: 4px; white-space: nowrap;
