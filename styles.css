@@ -969,8 +969,8 @@ details summary { cursor: pointer; color: var(--muted); margin-bottom: 6px; }
 
 /* ---------- Cancelled Order Lens ---------- */
 .col { --c-timeout: var(--p0-text); --c-timeout-bg: var(--danger-soft); --c-merchant: var(--warn); --c-merchant-bg: var(--warn-soft);
-  --c-nopay: var(--muted); --c-nopay-bg: var(--surface-3); --c-other: var(--info); --c-other-bg: var(--info-soft);
   display: flex; flex-direction: column; gap: 14px; }
+.col .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .col .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .col code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 0 4px; }
 
@@ -991,7 +991,6 @@ details summary { cursor: pointer; color: var(--muted); margin-bottom: 6px; }
 .col-f-cat .col-seg { align-self: flex-start; }
 .col-seg button { white-space: nowrap; }
 .col-seg button.on[data-c="timeout"] { color: var(--c-timeout); }
-.col-seg button.on[data-c="merchant"] { color: var(--c-merchant); }
 .col-fresh { flex-basis: 100%; margin: 0; font-size: 12.5px; color: var(--muted); }
 .col-fresh b { color: var(--text); font-weight: 600; }
 
@@ -1029,8 +1028,6 @@ details summary { cursor: pointer; color: var(--muted); margin-bottom: 6px; }
 .col-kpi b { font-size: 28px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin-top: 4px; }
 .col-kpi small { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .col-kpi[data-c="timeout"] b { color: var(--c-timeout); }
-.col-kpi[data-c="merchant"] b { color: var(--c-merchant); }
-.col-kpi[data-c="nopay"] b { color: var(--c-nopay); }
 .is-busy { opacity: .55; }
 .col-skel-kpi { height: 92px; }
 .col-skel-kpi, .col-skel { background: linear-gradient(90deg, var(--surface-2), var(--surface-3), var(--surface-2)); background-size: 200% 100%; animation: col-shim 1.2s ease-in-out infinite; }
@@ -1056,15 +1053,15 @@ details summary { cursor: pointer; color: var(--muted); margin-bottom: 6px; }
 .col-sort .ic { transition: transform .15s; } .col-sort .ic.up { transform: rotate(180deg); }
 th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--text) !important; }
 .col-x { width: 40px; padding-right: 0 !important; }
+.col-srow { cursor: pointer; }
 .col-srow:hover > td { background: var(--surface-2); }
 .col-srow.open > td { background: var(--accent-soft); }
 .col-store { min-width: 220px; }
 .col-store b { display: block; font-weight: 600; }
 .col-store small { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
 .col-paused { display: inline-block; font-size: 11px; font-weight: 600; color: var(--c-merchant); background: var(--c-merchant-bg); border-radius: 99px; padding: 0 7px; line-height: 17px; margin-left: 2px; }
-.col-pill { display: inline-block; min-width: 26px; text-align: center; padding: 0 8px; border-radius: 99px; line-height: 22px; font-weight: 650; background: var(--surface-3); color: var(--text); }
-.col-pill[data-c="timeout"] { background: var(--c-timeout-bg); color: var(--c-timeout); }
-.col-pill[data-c="merchant"] { background: var(--c-merchant-bg); color: var(--c-merchant); }
+.col-pill { display: inline-block; min-width: 26px; text-align: center; padding: 0 8px; border-radius: 99px; line-height: 22px; font-weight: 650; background: var(--c-timeout-bg); color: var(--c-timeout); }
+.col-strong { font-weight: 650; }
 .col-zero { color: var(--faint); }
 .col-hot { color: var(--p0-text); font-weight: 650; }
 .col-link { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--text); cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
@@ -1084,10 +1081,8 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--text) !impo
 .col-otable thead th { border-top: 0; font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
 .col-otable .num { text-align: right; white-space: nowrap; }
 .col-tag { display: inline-block; font-size: 11px; font-weight: 650; letter-spacing: .02em; text-transform: uppercase; border-radius: 6px; padding: 0 6px; line-height: 19px; margin-right: 4px; white-space: nowrap;
-  background: var(--c-other-bg); color: var(--c-other); }
+  background: var(--surface-3); color: var(--muted); }
 .col-tag[data-c="timeout"] { background: var(--c-timeout-bg); color: var(--c-timeout); }
-.col-tag[data-c="merchant"] { background: var(--c-merchant-bg); color: var(--c-merchant); }
-.col-tag[data-c="nopay"] { background: var(--c-nopay-bg); color: var(--c-nopay); }
 
 .col-empty { display: flex; gap: 12px; align-items: flex-start; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 18px 20px; max-width: 720px; }
 .col-empty .ic { color: var(--muted); margin-top: 1px; }

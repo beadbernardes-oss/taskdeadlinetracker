@@ -284,6 +284,14 @@ export function Col() {
     const tip = applied.q ? ` Check the ${BY_NOUN[applied.by] || 'merchant'} ID or name, or widen the dates.` : ' Try a wider date range.';
     return `${what}${where ? ` ${where}` : ''} in this period.${tip}`;
   };
+  // Com uma categoria escolhida, a coluna dela repetiria a de cancelados: some
+  const cols = COLS.filter((c) => c.key !== cat);
+  const cell = (s, k) => {
+    if (k === 'rate') return p1(s.rate);
+    if (k === 'paid' || k === 'cnt') return n0(s[k]);
+    if (!s[k]) return html`<span class="col-zero">0</span>`;
+    return k === 'timeout' ? html`<span class="col-pill">${n0(s[k])}</span>` : n0(s[k]);
+  };
   const setSortKey = (key) => setSort((s) => (s.key === key ? { key, dir: -s.dir } : { key, dir: -1 }));
 
   // ----- estados de tela -----
@@ -330,19 +338,19 @@ export function Col() {
     <div class=${`col-kpis ${busy ? 'is-busy' : ''}`}>
       <div class="col-kpi"><span>API Orders</span><b>${n0(kpi.paid)}</b><small>Paid orders received by API in ${n0(kpi.shops)} ${kpi.shops === 1 ? 'store' : 'stores'}</small></div>
       <div class="col-kpi" data-c="timeout"><span>Timeout Cancelled Orders</span><b>${n0(kpi.timeout)}</b><small>In ${n0(kpi.timeoutStores)} ${kpi.timeoutStores === 1 ? 'store' : 'stores'} · ${p1(pct(kpi.timeout, kpi.all))} of all cancellations</small></div>
-      <div class="col-kpi" data-c="merchant"><span>Merchant Cancelled Orders</span><b>${n0(kpi.merchant)}</b><small>In ${n0(kpi.merchantStores)} ${kpi.merchantStores === 1 ? 'store' : 'stores'} · ${p2(pct(kpi.merchant, kpi.paid))} of API orders</small></div>
-      <div class="col-kpi" data-c="nopay"><span>No Payment Cancelled Orders</span><b>${n0(kpi.nopay)}</b><small>Never paid, so the store never got them</small></div>
+      <div class="col-kpi"><span>Merchant Cancelled Orders</span><b>${n0(kpi.merchant)}</b><small>In ${n0(kpi.merchantStores)} ${kpi.merchantStores === 1 ? 'store' : 'stores'} · ${p2(pct(kpi.merchant, kpi.paid))} of API orders</small></div>
+      <div class="col-kpi"><span>No Payment Cancelled Orders</span><b>${n0(kpi.nopay)}</b><small>Never paid, so the store never got them</small></div>
       <div class="col-kpi" data-c="timeout"><span>Timeout Cancellation Rate</span><b>${p2(pct(kpi.timeout, kpi.paid))}</b><small>Timeout cancelled orders ÷ API orders</small></div>
     </div>
 
     ${vendors.length > 0 && html`<section class="col-card">
-      <div class="col-card-h"><h3>Timeout API by POS vendor</h3><p class="small muted">A vendor with timeouts in many stores points to a problem in that integration, not in one store. Click a vendor to filter the stores.</p></div>
+      <div class="col-card-h"><h3>Timeout API by POS vendor</h3><p class="small muted">Click a vendor to see only its stores.</p></div>
       <div class="col-tablewrap"><table class="col-table col-vtable">
         <thead><tr><th>POS vendor</th><th class="num">Stores with timeout</th><th class="num">Timeout API</th><th class="num">Paid orders</th><th class="num">Timeout rate</th></tr></thead>
         <tbody>${(allVendors ? vendors : vendors.slice(0, 6)).map((v) => html`<tr class=${vendor === v.vendor ? 'on' : ''}>
           <th scope="row"><button type="button" class="col-link" aria-pressed=${vendor === v.vendor} onClick=${() => { setVendor(vendor === v.vendor ? null : v.vendor); setOpenId(null); setShown(PAGE); }}>${v.vendor}</button></th>
           <td class="num">${n0(v.timeoutShops)} <span class="muted">of ${n0(v.shops)}</span></td>
-          <td class="num"><span class="col-pill" data-c="timeout">${n0(v.timeout)}</span></td>
+          <td class="num"><span class="col-pill">${n0(v.timeout)}</span></td>
           <td class="num">${n0(v.paid)}</td>
           <td class="num">${p2(pct(v.timeout, v.paid))}</td>
         </tr>`)}</tbody>
@@ -360,27 +368,19 @@ export function Col() {
       ${!rows.length ? html`<p class="col-note">${emptyMsg()}</p>` : html`
       <div class="col-tablewrap"><table class=${`col-table col-stable ${busy ? 'is-busy' : ''}`}>
         <thead><tr>
-          <th class="col-x" aria-label="Open" />
-          <th>Store ID</th><th>Store</th><th>Brand ID</th>
-          ${COLS.map((c) => html`<th class="num" aria-sort=${sort.key === c.key ? (sort.dir < 0 ? 'descending' : 'ascending') : 'none'}>
-            <button type="button" class="col-sort" title=${c.tip} onClick=${() => setSortKey(c.key)}>${c.label}${sort.key === c.key && html`<${Icon} n="down" s=${13} cls=${sort.dir > 0 ? 'up' : ''} />`}</button></th>`)}
-          <th class="num">Action</th>
+          <th class="col-x"><span class="sr-only">Orders</span></th>
+          <th>Store ID</th><th>Store</th>
+          ${cols.map((c) => html`<th class="num" aria-sort=${sort.key === c.key ? (sort.dir < 0 ? 'descending' : 'ascending') : 'none'}>
+            <button type="button" class="col-sort" title=${c.tip} onClick=${() => setSortKey(c.key)}>${c.key === 'cnt' && cat !== 'all' ? CAT_LABEL[cat] : c.label}${sort.key === c.key && html`<${Icon} n="down" s=${13} cls=${sort.dir > 0 ? 'up' : ''} />`}</button></th>`)}
         </tr></thead>
-        <tbody>${rows.slice(0, shown).map((s) => { const open = openId === s.id; return html`
-          <tr class=${`col-srow ${open ? 'open' : ''}`}>
-            <td class="col-x"><button type="button" class="btn btn-icon btn-xs" aria-expanded=${open} aria-label=${`${open ? 'Hide' : 'Show'} orders of ${s.name}`} onClick=${() => setOpenId(open ? null : s.id)}><${Icon} n=${open ? 'down' : 'right'} s=${15} /></button></td>
+        <tbody>${rows.slice(0, shown).map((s) => { const open = openId === s.id; const toggle = () => setOpenId(open ? null : s.id); return html`
+          <tr class=${`col-srow ${open ? 'open' : ''}`} onClick=${(e) => { if (!e.target.closest('button') && !window.getSelection()?.toString()) toggle(); }}>
+            <td class="col-x"><button type="button" class="btn btn-icon btn-xs" aria-expanded=${open} aria-label=${`${open ? 'Hide' : 'Show'} the cancelled orders of ${s.name}`} onClick=${toggle}><${Icon} n=${open ? 'down' : 'right'} s=${15} /></button></td>
             <td class="mono">${s.id}</td>
-            <td class="col-store"><b>${s.name}</b><small title=${s.appId ? `Integration app: ${s.appName || 'unnamed'} (ID ${s.appId})` : 'No integration app found in the last 31 days'}>${[s.brand, s.city, s.vendor].filter(Boolean).join(' · ')}${s.status === 'Paused' ? html` <span class="col-paused">Paused</span>` : ''}</small></td>
-            <td class="mono muted">${s.brandId || '–'}</td>
-            <td class="num">${n0(s.paid)}</td>
-            <td class="num"><span class="col-pill" data-c="all">${n0(s.cnt)}</span></td>
-            <td class="num">${s.timeout ? html`<span class="col-pill" data-c="timeout">${n0(s.timeout)}</span>` : html`<span class="col-zero">0</span>`}</td>
-            <td class="num">${s.merchant ? html`<span class="col-pill" data-c="merchant">${n0(s.merchant)}</span>` : html`<span class="col-zero">0</span>`}</td>
-            <td class="num">${s.nopay ? n0(s.nopay) : html`<span class="col-zero">0</span>`}</td>
-            <td class=${`num ${s.rate >= 10 ? 'col-hot' : ''}`}>${p1(s.rate)}</td>
-            <td class="num"><button type="button" class="btn btn-sm" aria-expanded=${open} onClick=${() => setOpenId(open ? null : s.id)}>${open ? 'Hide orders' : 'View orders'}</button></td>
+            <td class="col-store"><b>${s.name}</b><small title=${s.appId ? `Integration app: ${s.appName || 'unnamed'} (ID ${s.appId})` : 'No integration app found in the last 31 days'}>${[s.brand && (s.brandId ? `${s.brand} (${s.brandId})` : s.brand), s.city, s.vendor].filter(Boolean).join(' · ')}${s.status === 'Paused' ? html` <span class="col-paused">Paused</span>` : ''}</small></td>
+            ${cols.map((c) => html`<td class=${`num ${c.key === 'rate' && s.rate >= 10 ? 'col-hot' : ''} ${c.key === 'cnt' ? 'col-strong' : ''}`}>${cell(s, c.key)}</td>`)}
           </tr>
-          ${open && html`<tr class="col-orow"><td colspan="11"><${Orders} store=${s} range=${applied} cat=${cat} /></td></tr>`}`; })}
+          ${open && html`<tr class="col-orow"><td colspan=${3 + cols.length}><${Orders} store=${s} range=${applied} cat=${cat} /></td></tr>`}`; })}
         </tbody>
       </table></div>
       ${rows.length > shown && html`<button type="button" class="btn btn-ghost btn-sm col-more" onClick=${() => setShown(shown + PAGE)}>Show ${n0(Math.min(PAGE, rows.length - shown))} more of ${n0(rows.length - shown)} stores</button>`}`}
