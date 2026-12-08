@@ -66,13 +66,18 @@ Deno.serve(async (req) => {
       const { error } = await sb.from('col_orders').upsert(out);
       if (error) return fail(error.message, 500);
     }
+    // Última parte do dia: soma os cancelados por loja e categoria em col_days (o painel lê de lá)
+    if (b.part === (Number(b.parts) || 1) - 1) {
+      const { error } = await sb.rpc('col_refresh_day', { p_uid: uid, p_dt: b.dt });
+      if (error) return fail(error.message, 500);
+    }
     return Response.json({ ok: true, orders: out.length });
   }
 
-  // Pedidos pagos via API por loja no dia (substitui o dia)
+  // Pedidos pagos via API por loja no dia (substitui só essa coluna; os cancelados somados ficam)
   if (b.op === 'days') {
     if (!DAY.test(b.dt || '')) return fail('bad dt');
-    const { error: e1 } = await sb.from('col_days').delete().eq('user_id', uid).eq('dt', b.dt);
+    const { error: e1 } = await sb.from('col_days').update({ paid_orders: 0 }).eq('user_id', uid).eq('dt', b.dt);
     if (e1) return fail(e1.message, 500);
     const out = rows.map((r: any) => ({ user_id: uid, shop_id: int(r[0]), dt: b.dt, paid_orders: int(r[1]) || 0 })).filter((r) => r.shop_id);
     if (out.length) {

@@ -181,8 +181,8 @@ async function main() {
   await sendChunks('shops', { run }, shops, 3000);
   await send({ op: 'shops_done', run });
 
-  // 2) Pedidos pagos via API por loja (4 dias por consulta)
-  const groups = []; for (let i = 0; i < todo.length; i += 4) groups.push(todo.slice(i, i + 4));
+  // 2) Pedidos pagos via API por loja (2 dias por consulta: ~5 mil lojas por dia, limite de 20 mil linhas)
+  const groups = []; for (let i = 0; i < todo.length; i += 2) groups.push(todo.slice(i, i + 2));
   const paidRows = (await pool(groups.map((g) => () => hive('days', daysSQL(g.map(key)))), 3)).flat();
   for (const d of todo) {
     const k = key(d);
