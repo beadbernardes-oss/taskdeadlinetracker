@@ -98,10 +98,15 @@ function DateRange({ value, onChange, min, max }) {
   const [month, setMonth] = useState((value.to || max).slice(0, 7));
   const [right, setRight] = useState(false); // abre para a esquerda quando não cabe à direita
   const ref = useRef(null);
+  const btn = useRef(null);
+  // Fecha e devolve o foco ao botão, para quem usa teclado continuar de onde estava
+  const close = (refocus = true) => { setOpen(false); if (refocus) btn.current?.focus(); };
   useEffect(() => {
     if (!open) return undefined;
-    const off = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-    const esc = (e) => { if (e.key === 'Escape') setOpen(false); };
+    // Ao abrir, o foco entra no seletor (no atalho marcado ou no primeiro)
+    ref.current?.querySelector('.col-dr-presets button.on, .col-dr-presets button')?.focus();
+    const off = (e) => { if (ref.current && !ref.current.contains(e.target)) close(false); };
+    const esc = (e) => { if (e.key === 'Escape') close(); };
     document.addEventListener('pointerdown', off); document.addEventListener('keydown', esc);
     return () => { document.removeEventListener('pointerdown', off); document.removeEventListener('keydown', esc); };
   }, [open]);
@@ -111,7 +116,7 @@ function DateRange({ value, onChange, min, max }) {
     setRight(!!r && r.left + 440 > window.innerWidth - 12);
     setOpen(!open);
   };
-  const preset = (n) => { onChange({ from: isoAdd(max, -(n - 1)) < min ? min : isoAdd(max, -(n - 1)), to: max }); setOpen(false); };
+  const preset = (n) => { onChange({ from: isoAdd(max, -(n - 1)) < min ? min : isoAdd(max, -(n - 1)), to: max }); close(); };
   const presets = [{ n: 1, label: 'Last day' }, { n: 7, label: 'Last 7 days' }, { n: 14, label: 'Last 14 days' }, { n: 30, label: 'Last 30 days' }];
   const first = new Date(`${month}-01T12:00:00Z`);
   const lead = first.getUTCDay();
@@ -122,10 +127,10 @@ function DateRange({ value, onChange, min, max }) {
   const click = (d) => {
     if (!pick) { setPick(d); return; }
     const [a, b] = d < pick ? [d, pick] : [pick, d];
-    onChange({ from: a, to: b }); setPick(null); setOpen(false);
+    onChange({ from: a, to: b }); setPick(null); close();
   };
   return html`<div class="col-dr" ref=${ref}>
-    <button type="button" class="col-input col-dr-btn" aria-haspopup="dialog" aria-expanded=${open} onClick=${toggle}>
+    <button type="button" ref=${btn} class="col-input col-dr-btn" aria-haspopup="dialog" aria-expanded=${open} onClick=${toggle}>
       <${Icon} n="calendar" s=${15} /><span>${rangeLabel(value)}</span>${value.from && html`<em>${daysIn(value)}d</em>`}
     </button>
     ${open && html`<div class=${`col-dr-pop ${right ? 'to-left' : ''}`} role="dialog" aria-label="Choose the date range">
@@ -314,7 +319,7 @@ export function Col() {
         </div>
       </div>
       <p class="col-fresh">
-        ${meta && html`Stores receiving orders by API, Cooperating or Paused (${n0(meta.shops)} today). Data through ${dayLabel(meta.to)}, synced ${ago(meta.syncedAt)}.`}
+        ${meta && html`${n0(meta.shops)} stores receiving orders by API, Cooperating or Paused · data through ${dayLabel(meta.to)} · synced ${ago(meta.syncedAt)}.`}
         ${applied && (applied.from !== range.from || applied.to !== range.to || applied.by !== by || (applied.q || '') !== q.trim()) && html` <b>Press Search to apply the new filters.</b>`}
       </p>
     </form>

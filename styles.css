@@ -970,7 +970,7 @@ details summary { cursor: pointer; color: var(--muted); margin-bottom: 6px; }
 /* ---------- Cancelled Order Lens ---------- */
 .col { --c-timeout: var(--p0-text); --c-timeout-bg: var(--danger-soft); --c-merchant: var(--warn); --c-merchant-bg: var(--warn-soft);
   --c-nopay: var(--muted); --c-nopay-bg: var(--surface-3); --c-other: var(--info); --c-other-bg: var(--info-soft);
-  display: flex; flex-direction: column; gap: 14px; max-width: 1360px; }
+  display: flex; flex-direction: column; gap: 14px; }
 .col .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .col code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 0 4px; }
 
@@ -988,6 +988,7 @@ details summary { cursor: pointer; color: var(--muted); margin-bottom: 6px; }
 .col-q-x:hover { color: var(--text); background: var(--surface-2); }
 .col-go { height: 36px; gap: 7px; padding: 0 16px; }
 .col-f-cat { flex-basis: 100%; }
+.col-f-cat .col-seg { align-self: flex-start; }
 .col-seg button { white-space: nowrap; }
 .col-seg button.on[data-c="timeout"] { color: var(--c-timeout); }
 .col-seg button.on[data-c="merchant"] { color: var(--c-merchant); }
@@ -1068,6 +1069,7 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--text) !impo
 .col-hot { color: var(--p0-text); font-weight: 650; }
 .col-link { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--text); cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
 .col-link:hover, .col-link[aria-pressed="true"] { color: var(--accent); text-decoration-color: currentColor; }
+.col-vtable tbody tr:hover > * { background: var(--surface-2); }
 .col-vtable tr.on > * { background: var(--accent-soft); }
 .col-more { margin: 6px 12px 4px; }
 .col-note { margin: 4px 16px 10px; color: var(--muted); font-size: 13px; }
