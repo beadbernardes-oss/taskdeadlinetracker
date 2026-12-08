@@ -29,6 +29,8 @@ const DEFS = [
   ['API orders', 'PAID orders received through the API in the period. Orders that were never paid (No payment) are not counted.'],
   ['Timeout rate', 'PAID orders cancelled by timeout ÷ PAID API orders. Shown for stores with at least 20 paid API orders and vendors with at least 200.'],
   ['Paid cancel rate', 'PAID orders cancelled (every category except No payment) ÷ PAID API orders.'],
+  ['Merchant / Other cancellation rate', 'PAID orders cancelled in that category ÷ PAID API orders.'],
+  ['No payment cancellation rate', 'Orders that were never paid ÷ all orders placed (PAID API orders + never-paid orders), since these orders are not part of the paid total.'],
   ['Paused', 'The store is paused on Keeta today.'],
 ];
 const CAT_LABEL = { timeout: 'Timeout API', merchant: 'Merchant', nopay: 'No payment', other: 'Other' };
@@ -378,7 +380,9 @@ export function Col() {
     return {
       all: sum('all'), timeout: sum('timeout'), merchant: sum('merchant'), nopay: sum('nopay'),
       paid: v ? v.paid : res.paid, shops: v ? v.shops : res.shops,
+      other: sum('other'),
       timeoutStores: pool.filter((s) => s.timeout > 0).length, merchantStores: pool.filter((s) => s.merchant > 0).length,
+      nopayStores: pool.filter((s) => s.nopay > 0).length, otherStores: pool.filter((s) => s.other > 0).length,
       shown: cat === 'all' ? sum('all') : sum(cat),
     };
   }, [res, pool, vendor, cat]);
@@ -429,6 +433,28 @@ export function Col() {
     setTimeout(() => el?.querySelector(`[data-c="${next}"]`)?.focus(), 0);
   };
 
+  // Caixas de números: cada categoria mostra só as suas; All mostra todas (contagens numa linha, taxas embaixo)
+  const kpiBoxes = () => {
+    const k = kpi; const stores = (n) => `In ${n0(n)} ${n === 1 ? 'store' : 'stores'}`;
+    const placed = k.paid + k.nopay; // pedidos feitos = pagos + nunca pagos
+    const B = {
+      api: { label: 'API Orders', value: n0(k.paid), note: `Paid orders received by API in ${n0(k.shops)} ${k.shops === 1 ? 'store' : 'stores'}` },
+      timeout: { label: 'Timeout Cancelled Orders', value: n0(k.timeout), red: k.timeout > 0, note: `${stores(k.timeoutStores)}${hb ? ` · ${n0(hb)} with no heartbeat` : ''}` },
+      merchant: { label: 'Merchant Cancelled Orders', value: n0(k.merchant), note: stores(k.merchantStores) },
+      nopay: { label: 'No Payment Cancelled Orders', value: n0(k.nopay), note: `${stores(k.nopayStores)} · never paid, so the store never got them` },
+      other: { label: 'Other Cancelled Orders', value: n0(k.other), note: stores(k.otherStores) },
+      timeoutRate: { label: 'Timeout Cancellation Rate', value: p2(pct(k.timeout, k.paid)), note: 'Paid orders cancelled by timeout ÷ paid API orders' },
+      merchantRate: { label: 'Merchant Cancellation Rate', value: p2(pct(k.merchant, k.paid)), note: 'Paid orders cancelled by the store ÷ paid API orders' },
+      nopayRate: { label: 'No Payment Cancellation Rate', value: p2(pct(k.nopay, placed)), note: 'Never-paid orders ÷ orders placed (paid + never paid)' },
+      otherRate: { label: 'Other Cancellation Rate', value: p2(pct(k.other, k.paid)), note: 'Paid orders cancelled for other reasons ÷ paid API orders' },
+    };
+    const pick = {
+      timeout: ['api', 'timeout', 'timeoutRate'], merchant: ['api', 'merchant', 'merchantRate'],
+      nopay: ['api', 'nopay', 'nopayRate'], other: ['api', 'other', 'otherRate'],
+      all: ['api', 'timeout', 'merchant', 'nopay', 'other', 'timeoutRate', 'merchantRate', 'nopayRate', 'otherRate'],
+    }[cat];
+    return pick.map((id) => ({ ...B[id], rateRow: cat === 'all' && id === 'timeoutRate' }));
+  };
   const emptyMsg = () => {
     const what = `No ${cat === 'all' ? '' : `${CAT_LABEL[cat]} `}cancellations`;
     const where = [vendor && `at ${vendor} stores`, applied.q && `for “${applied.q}”`].filter(Boolean).join(' ');
@@ -482,19 +508,15 @@ export function Col() {
 
     ${err && html`<${Problem} what="Could not load the cancellations." detail=${err.msg} onRetry=${err.retry ? () => run(err.retry) : null} />`}
 
-    ${!res ? html`<div class="col-kpis" aria-busy="true">${[0, 1, 2, 3, 4].map(() => html`<div class="col-kpi col-skel-kpi" />`)}</div>`
+    ${!res ? html`<div class="col-kpis" aria-busy="true">${[0, 1, 2].map(() => html`<div class="col-kpi col-skel-kpi" />`)}</div>`
     : noMatch ? html`<section class="col-card col-nomatch">
         <p><b>No ${BY_NOUN[applied.by]} matches “${applied.q}”.</b> Check the ID or name, or search it another way:</p>
         <div class="col-nomatch-actions">${Object.keys(BY_MODES).filter((k) => k !== applied.by).map((k) => html`<button type="button" class="btn btn-sm" onClick=${() => { setBy(k); run({ ...applied, by: k }); }}>Search “${applied.q}” as ${BY_MODES[k]}</button>`)}</div>
       </section>`
     : html`
     <p class="col-scope">Showing <b>${rangeLabel(applied)}</b> · ${scopeLabel}</p>
-    <div class=${`col-kpis ${busy ? 'is-busy' : ''}`}>
-      <div class="col-kpi"><span>API Orders</span><b>${n0(kpi.paid)}</b><small>Paid orders received by API in ${n0(kpi.shops)} ${kpi.shops === 1 ? 'store' : 'stores'}</small></div>
-      <div class="col-kpi" data-c=${kpi.timeout ? 'timeout' : null}><span>Timeout Cancelled Orders</span><b>${n0(kpi.timeout)}</b><small>In ${n0(kpi.timeoutStores)} ${kpi.timeoutStores === 1 ? 'store' : 'stores'}${hb ? ` · ${n0(hb)} with no heartbeat` : ''}</small></div>
-      <div class="col-kpi"><span>Merchant Cancelled Orders</span><b>${n0(kpi.merchant)}</b><small>In ${n0(kpi.merchantStores)} ${kpi.merchantStores === 1 ? 'store' : 'stores'} · ${p2(pct(kpi.merchant, kpi.paid))} of API orders</small></div>
-      <div class="col-kpi"><span>No Payment Cancelled Orders</span><b>${n0(kpi.nopay)}</b><small>Never paid, so the store never got them</small></div>
-      <div class="col-kpi"><span>Timeout Cancellation Rate</span><b>${p2(pct(kpi.timeout, kpi.paid))}</b><small>Timeout cancelled orders ÷ API orders</small></div>
+    <div class=${`col-kpis ${cat === 'all' ? 'col-kpis-all' : 'col-kpis-cat'} ${busy ? 'is-busy' : ''}`}>
+      ${kpiBoxes().map((b) => html`<div class=${`col-kpi ${b.rateRow ? 'col-kpi-rate1' : ''}`} data-c=${b.red ? 'timeout' : null}><span>${b.label}</span><b>${b.value}</b><small>${b.note}</small></div>`)}
     </div>
 
     ${vendors.length > 0 && html`<section class="col-card">
