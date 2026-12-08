@@ -1,8 +1,8 @@
 import { html, useState } from './lib.js';
-import { S, U, setUI, mutate, updateItem, logFollowUp, answerYes, markDone, toast, people, macroName, weekStartFor } from './store.js';
+import { S, U, setUI, mutate, updateItem, logFollowUp, answerYes, markDone, toast, macroName, weekStartFor } from './store.js';
 import { questions, followUp, risk, isOpen, isMine, leadToday, hasAgenda, agendaCheckDue } from './engine.js';
 import { checkAgenda } from './store.js';
-import { occurrencesBetween, recurText, hasPerson } from './meetings.js';
+import { occurrencesBetween, recurText } from './meetings.js';
 import { addDays, startOfDay, dayKey, fmtRel, fmtTime, fmtDate, fmtShort, fmtLong, fmtDateTime, fmtAgo, WD, MO, nameKey, H, copy, download } from './util.js';
 import { Icon, Card, Prio, MacroPill, Avatar, Empty, Section, Seg, openItem, openOcc, openNew, openModal, applyFilters } from './ui.js';
 
@@ -281,45 +281,6 @@ export function Meetings() {
         <//>
       </div>
     </div>
-  </div>`;
-}
-
-// ---------------- PESSOAS ----------------
-export function People() {
-  const st = S(); const u = U(); const now = new Date();
-  const list = people();
-  const sel = u.person && list.find((p) => nameKey(p) === nameKey(u.person)) ? u.person : list[0];
-  const k = nameKey(sel || '');
-  const stat = (p) => {
-    const pk = nameKey(p);
-    const owes = st.items.filter((i) => i.owner === 'other' && nameKey(i.ownerName) === pk && isOpen(i));
-    return { owes: owes.length, late: owes.filter((i) => i.deadline && new Date(i.deadline) < now).length };
-  };
-  const owes = st.items.filter((i) => i.owner === 'other' && nameKey(i.ownerName) === k && isOpen(i)).sort(byDeadline);
-  const stake = st.items.filter((i) => isOpen(i) && (i.stakeholders || []).some((s) => nameKey(s) === k) && i.subtype !== 'inform').sort(byDeadline);
-  const informs = st.items.filter((i) => isOpen(i) && i.subtype === 'inform' && (i.stakeholders || []).some((s) => nameKey(s) === k));
-  const occs = sel ? occurrencesBetween(st, startOfDay(now), addDays(now, 21)).filter((o) => hasPerson(o.series, sel)).slice(0, 6) : [];
-  return html`<div class="view people">
-    ${!list.length ? html`<${Empty} text="As pessoas aparecem aqui quando você cadastra donos, stakeholders ou participantes." icon="users" />` : html`
-    <div class="people-grid">
-      <div class="plist">
-        ${list.map((p) => { const s = stat(p); return html`<button class=${`pitem ${nameKey(p) === k ? 'on' : ''}`} onClick=${() => setUI({ person: p })}>
-          <${Avatar} name=${p} size=${28} /><span class="pname">${p}</span>
-          ${s.late > 0 && html`<span class="badge danger">${s.late}</span>`}${s.owes > 0 && html`<span class="badge">${s.owes}</span>`}
-        </button>`; })}
-      </div>
-      <div class="pdetail">
-        <div class="phead"><${Avatar} name=${sel} size=${44} /><div><h2>${sel}</h2><p>${owes.length} pendência${owes.length !== 1 ? 's' : ''} com você · stakeholder em ${stake.length} item${stake.length !== 1 ? 's' : ''}</p></div>
-          <div class="grow"></div><button class="btn btn-sm" onClick=${() => openNew({ owner: 'other', ownerName: sel })}><${Icon} n="plus" s=${15} />Task para ${sel}</button></div>
-        ${informs.length > 0 && html`<${Section} title="Avisos de mudança de prazo pendentes" count=${informs.length} icon="msg" tone="warn"><div class="stack">${informs.map((i) => html`<${Card} item=${i} now=${now} />`)}</div><//>`}
-        <${Section} title=${`O que ${sel} te deve`} count=${owes.length} icon="user">
-          ${owes.length ? owes.map((i) => html`<${FollowRow} i=${i} now=${now} />`) : html`<${Empty} text="Nada pendente." />`}<//>
-        <${Section} title="Onde é stakeholder" count=${stake.length} icon="users">
-          ${stake.length ? html`<div class="stack">${stake.map((i) => html`<${Card} item=${i} now=${now} />`)}</div>` : html`<${Empty} text="Nenhum item." />`}<//>
-        <${Section} title="Próximas reuniões juntos" count=${occs.length} icon="calendar">
-          ${occs.length ? html`<div class="occ-list">${occs.map((o) => html`<div class="occ-day">${fmtDate(o.start)}</div><${OccRow} o=${o} now=${now} />`)}</div>` : html`<${Empty} text="Nenhuma nas próximas 3 semanas." />`}<//>
-      </div>
-    </div>`}
   </div>`;
 }
 

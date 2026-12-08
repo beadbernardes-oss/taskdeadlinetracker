@@ -4,7 +4,7 @@ import { tick, questions, unread, setSW, followUp, isOpen, isMine, agendaCheckDu
 import { parseQuick } from './util.js';
 import { Icon, Seg, openNew } from './ui.js';
 import { startCloud, sendLink, signOut, signInPassword } from './cloud.js';
-import { Today, Week, Kanban, Meetings, People } from './views.js';
+import { Today, Week, Kanban, Meetings } from './views.js';
 import { Gantt, ItemView } from './gantt.js';
 import { Okr } from './okr.js';
 import { Col } from './col.js';
@@ -18,7 +18,6 @@ const ROUTES = [
   { id: 'cancel', label: 'Cancelled Order Lens', short: 'Cancels', icon: 'xcircle', C: Col },
   { id: 'kanban', label: 'Kanban', icon: 'board', C: Kanban },
   { id: 'reunioes', label: 'Reuniões', icon: 'list', C: Meetings },
-  { id: 'pessoas', label: 'Pessoas', icon: 'users', C: People },
 ];
 // Quem só vê a vitrine (head) enxerga apenas o Gantt e o OKR3
 const VIEW_ROUTES = ROUTES.filter((r) => r.id === 'gantt' || r.id === 'okr3');
