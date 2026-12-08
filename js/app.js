@@ -7,6 +7,7 @@ import { startCloud, sendLink, signOut, signInPassword } from './cloud.js';
 import { Today, Week, Kanban, Meetings, People } from './views.js';
 import { Gantt, ItemView } from './gantt.js';
 import { Okr } from './okr.js';
+import { Col } from './col.js';
 import { ItemDrawer, OccDrawer, AskModal, PostponeModal, PautaModal, SeriesModal, IcsModal, SettingsModal, NotifPanel } from './editors.js';
 
 const ROUTES = [
@@ -14,6 +15,7 @@ const ROUTES = [
   { id: 'semana', label: 'Semana', icon: 'calendar', C: Week },
   { id: 'gantt', label: 'Gantt Product Requirements', short: 'Gantt', icon: 'gantt', C: Gantt },
   { id: 'okr3', label: 'OKR3 Q4', short: 'OKR3', icon: 'chart', C: Okr },
+  { id: 'cancel', label: 'Cancelled Order Lens', short: 'Cancels', icon: 'xcircle', C: Col },
   { id: 'kanban', label: 'Kanban', icon: 'board', C: Kanban },
   { id: 'reunioes', label: 'Reuniões', icon: 'list', C: Meetings },
   { id: 'pessoas', label: 'Pessoas', icon: 'users', C: People },

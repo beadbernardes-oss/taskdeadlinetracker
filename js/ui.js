@@ -32,6 +32,7 @@ const P = {
   arrow: 'M5 12h14M12 5l7 7-7 7',
   user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
   play: 'M5 3l14 9-14 9z',
+  xcircle: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM15 9l-6 6M9 9l6 6',
 };
 export const Icon = ({ n, s = 18, cls = '' }) => html`<svg class=${`ic ${cls}`} width=${s} height=${s} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${P[n]} /></svg>`;
 

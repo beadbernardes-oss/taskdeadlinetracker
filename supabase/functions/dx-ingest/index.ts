@@ -14,8 +14,8 @@ Deno.serve(async (req) => {
   const token = req.headers.get('x-ingest-token') || '';
   if (token.length < 32) return new Response('forbidden', { status: 403 });
   const { data: row } = await sb.from('ingest_tokens').select('*').eq('token_hash', await sha256(token)).maybeSingle();
-  // O token da planilha do OKR3 (escopo 'okr') não pode mexer na agenda
-  if (!row || row.scope === 'okr') return new Response('forbidden', { status: 403 });
+  // Só o token da agenda (escopo 'dx'): os da planilha do OKR3 ('okr') e dos cancelamentos ('col') não mexem aqui
+  if (!row || (row.scope || 'dx') !== 'dx') return new Response('forbidden', { status: 403 });
 
   let feed: any;
   try { feed = await req.json(); } catch { return new Response('bad json', { status: 400 }); }
