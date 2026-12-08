@@ -151,6 +151,7 @@ function DateRange({ value, onChange, min, max }) {
 }
 
 // ---------- Pedidos de uma loja (linha aberta) ----------
+const MAX_ORDERS = 1000; // o Supabase devolve no máximo 1.000 linhas por consulta
 function Orders({ store, range, cat }) {
   const [rows, setRows] = useState(null);
   const [err, setErr] = useState(null);
@@ -158,7 +159,7 @@ function Orders({ store, range, cat }) {
     let live = true;
     setRows(null); setErr(null);
     db(() => sb.from('col_orders').select('order_id, dt, order_ts, cancel_ts, code, initiator, paid')
-      .eq('shop_id', store.id).gte('dt', range.from).lte('dt', range.to).order('cancel_ts', { ascending: false }).limit(2000))
+      .eq('shop_id', store.id).gte('dt', range.from).lte('dt', range.to).order('cancel_ts', { ascending: false }).limit(MAX_ORDERS))
       .then(({ data, error }) => { if (!live) return; if (error) setErr(error.message); else setRows(data || []); });
     return () => { live = false; };
   }, [store.id, range.from, range.to]);
@@ -179,7 +180,7 @@ function Orders({ store, range, cat }) {
         <td class="muted">${BY[o.initiator] || '–'}</td>
       </tr>`; })}</tbody>
     </table>
-    ${rows.length >= 2000 && html`<p class="col-note">Showing the latest 2,000 orders. Narrow the date range to see the rest.</p>`}
+    ${rows.length >= MAX_ORDERS && html`<p class="col-note">Showing the latest ${n0(MAX_ORDERS)} orders. Narrow the date range to see the rest.</p>`}
   </div>`;
 }
 
@@ -216,7 +217,10 @@ export function Col() {
 
   const run = async (p) => {
     setBusy(true); setErr(null); setOpenId(null); setShown(PAGE); setVendor(null);
-    const { data, error } = await db(() => sb.rpc('col_stores', { p_from: p.from, p_to: p.to, p_by: p.by, p_q: p.q || null }));
+    const call = () => db(() => sb.rpc('col_stores', { p_from: p.from, p_to: p.to, p_by: p.by, p_q: p.q || null }));
+    let { data, error } = await call();
+    // Banco "frio" (primeira consulta depois de um tempo parado) pode passar do limite de tempo: tenta mais uma vez
+    if (error && /statement timeout/i.test(error.message || '')) ({ data, error } = await call());
     setBusy(false);
     if (error) { setErr(setupMsg(error)); return; }
     setApplied(p);
