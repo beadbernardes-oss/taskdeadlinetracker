@@ -104,7 +104,7 @@ function DateRange({ value, onChange, min, max }) {
   useEffect(() => {
     if (!open) return undefined;
     // Ao abrir, o foco entra no seletor (no atalho marcado ou no primeiro)
-    ref.current?.querySelector('.col-dr-presets button.on, .col-dr-presets button')?.focus();
+    (ref.current?.querySelector('.col-dr-presets button.on') || ref.current?.querySelector('.col-dr-presets button'))?.focus();
     const off = (e) => { if (ref.current && !ref.current.contains(e.target)) close(false); };
     const esc = (e) => { if (e.key === 'Escape') close(); };
     document.addEventListener('pointerdown', off); document.addEventListener('keydown', esc);
