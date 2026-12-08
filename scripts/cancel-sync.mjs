@@ -7,7 +7,7 @@
 // O Hive tem um dia de atraso (D-1). Janela: últimos 31 dias. Dias recentes são buscados de novo até ficarem estáveis.
 // Uso: node scripts/cancel-sync.mjs [--dry] [--days 3]   (--dry não envia; --days limita a janela nesta rodada)
 import { execFile } from 'node:child_process';
-import { readFileSync, writeFileSync, existsSync, appendFileSync, statSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, appendFileSync, statSync, mkdirSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { homedir, tmpdir } from 'node:os';
@@ -24,6 +24,24 @@ const argDays = process.argv.includes('--days') ? Number(process.argv[process.ar
 const PY = existsSync('C:\\Python313\\python.exe') ? 'C:\\Python313\\python.exe' : 'python';
 const KDATA = join(homedir(), '.claude', 'tools', 'kdata_win.py');
 const TMP = join(tmpdir(), 'tracker-col');
+// O mtcli foi instalado de dentro do app do Claude, então mora na pasta virtual do app
+// (AppData\Local\Packages\Claude_*\LocalCache\Roaming). A tarefa agendada roda fora do app e não vê essa pasta
+// no lugar de sempre: aponta o APPDATA para lá quando o mtcli não está no APPDATA normal.
+const MTCLI = (dir) => existsSync(join(dir || '', 'npm', 'node_modules', '@dp', 'mtcli', 'run-mtcli.js'));
+function appData() {
+  if (MTCLI(process.env.APPDATA)) return process.env.APPDATA;
+  const base = join(process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local'), 'Packages');
+  try {
+    for (const d of readdirSync(base)) {
+      const r = join(base, d, 'LocalCache', 'Roaming');
+      if (/^Claude_/i.test(d) && MTCLI(r)) return r;
+    }
+  } catch { /* ok */ }
+  return process.env.APPDATA;
+}
+const APPDATA = appData();
+// As bibliotecas do Python (ex.: sqlglot) ficam no APPDATA normal: mantém o Python apontando para lá
+const ENV = { ...process.env, APPDATA, ...(APPDATA !== process.env.APPDATA && !process.env.PYTHONUSERBASE ? { PYTHONUSERBASE: join(process.env.APPDATA || '', 'Python') } : {}) };
 mkdirSync(TMP, { recursive: true });
 
 function log(msg) {
@@ -45,7 +63,7 @@ const key = (iso) => iso.replace(/-/g, ''); // 2026-12-07 -> 20261207
 let seq = 0;
 function kdata(args, timeout = 900_000) {
   return new Promise((resolve, reject) => {
-    execFile(PY, [KDATA, '--json', ...args], { encoding: 'utf8', timeout, maxBuffer: 200 * 1024 * 1024, windowsHide: true }, (err, stdout) => {
+    execFile(PY, [KDATA, '--json', ...args], { env: ENV, encoding: 'utf8', timeout, maxBuffer: 200 * 1024 * 1024, windowsHide: true }, (err, stdout) => {
       const out = stdout || '';
       const i = out.indexOf('{');
       if (i < 0) return reject(new Error(err ? err.message : 'kdata: sem resposta'));
