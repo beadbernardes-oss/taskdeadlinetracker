@@ -5,7 +5,7 @@
 //   pedidos   mart_sailor_global.topic_ord_info_d_view (is_cancel = 1; o acesso é só a biz_type_id = 1 e region = BR)
 //   pagos     mart_sailor_transaction.open_api_shop_detail_info (api_pay_order_volume, por loja e dia)
 // O Hive tem um dia de atraso (D-1). Janela: últimos 31 dias. Dias recentes são buscados de novo até ficarem estáveis.
-// Uso: node scripts/cancel-sync.mjs [--dry] [--days 3]   (--dry não envia; --days limita a janela nesta rodada)
+// Uso: node scripts/cancel-sync.mjs [--dry] [--days 3] [--shops]   (--dry não envia; --days limita a janela; --shops atualiza a lista de lojas mesmo sem dia novo)
 import { execFile } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync, appendFileSync, statSync, mkdirSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -114,19 +114,31 @@ lw AS (
 ),
 ex_max AS (SELECT MAX(dt) AS mdt FROM mart_sailor_global.aggr_shop_info_extend_d WHERE region = 'BR' AND dt >= '${since}'),
 ex AS (
-  SELECT e.shop_id, MAX(e.order_receiving_method) AS orm, MAX(NULLIF(TRIM(e.api_service_provider), '')) AS vendor
+  SELECT e.shop_id, MAX(e.order_receiving_method) AS orm, MAX(NULLIF(TRIM(e.api_service_provider), '')) AS vendor,
+         MAX(e.api_service_provider_id) AS vendor_id
   FROM mart_sailor_global.aggr_shop_info_extend_d e JOIN ex_max m ON e.dt = m.mdt
   WHERE e.region = 'BR' AND e.dt >= '${since}' GROUP BY e.shop_id
 ),
 u AS (
   SELECT ex.shop_id, lw.shop_name, COALESCE(lw.brand_id, 0) AS brand_id, lw.brand_name, lw.city,
-         CASE lw.sid WHEN 3 THEN 'Cooperating' ELSE 'Paused' END AS status, ex.vendor
+         CASE lw.sid WHEN 3 THEN 'Cooperating' ELSE 'Paused' END AS status, ex.vendor, ex.vendor_id
   FROM ex JOIN lw ON ex.shop_id = lw.shop_id
   WHERE ex.orm = 'tag_api_order' AND lw.sid IN (3, 4)
 )`;
 
-const shopsSQL = (since) => `WITH ${universeCTE(since)}
-SELECT shop_id, shop_name, brand_id, brand_name, city, status, vendor FROM u`;
+// Vendor = app de integração que entregou pedidos por último (open API, últimos 31 dias); sem app, o PDV do cadastro
+const shopsSQL = (since, since31) => `WITH ${universeCTE(since)},
+oa AS (
+  SELECT shop_id, app_id, app_name, sp_id, sp_name FROM (
+    SELECT shop_id, app_id, NULLIF(TRIM(app_name), '') AS app_name, service_provider_id AS sp_id, NULLIF(TRIM(service_provider_name), '') AS sp_name,
+           ROW_NUMBER() OVER (PARTITION BY shop_id ORDER BY dt DESC) AS rn
+    FROM mart_sailor_transaction.open_api_shop_detail_info
+    WHERE region = 'BR' AND dt >= '${since31}' AND app_id IS NOT NULL
+  ) x WHERE rn = 1
+)
+SELECT u.shop_id, u.shop_name, u.brand_id, u.brand_name, u.city, u.status,
+       COALESCE(oa.sp_name, u.vendor) AS vendor, COALESCE(oa.sp_id, u.vendor_id) AS vendor_id, oa.app_id, oa.app_name
+FROM u LEFT JOIN oa ON oa.shop_id = u.shop_id`;
 
 // Horários: o motor devolve em UTC+8; Brasília = UTC-3 (11 horas a menos)
 const ordersSQL = (since, dt, paid) => `WITH ${universeCTE(since)}
@@ -187,17 +199,19 @@ async function main() {
   const stale = (d) => !state.days[d] || state.days[d].slice(0, 10) < addDays(d, 2);
   let todo = window.filter(stale).reverse(); // mais recentes primeiro
   if (argDays) todo = todo.slice(0, argDays);
-  if (!todo.length) { log('nada a atualizar'); return; }
+  const forceShops = process.argv.includes('--shops'); // atualiza só a lista de lojas, mesmo sem dias novos
+  if (!todo.length && !forceShops) { log('nada a atualizar'); return; }
   const since = key(addDays(last, -6));
   log(`janela ${first}..${last} · ${todo.length} dia(s) para buscar`);
 
   // 1) Lojas do recorte
-  const shops = await hive('shops', shopsSQL(since));
+  const shops = await hive('shops', shopsSQL(since, key(first)));
   const ids = new Set(shops.map((r) => String(r[0])));
   log(`lojas no recorte: ${shops.length}`);
   const run = new Date().toISOString();
   await sendChunks('shops', { run }, shops, 3000);
   await send({ op: 'shops_done', run });
+  if (!todo.length) { log('lista de lojas atualizada'); return; }
 
   // 2) Pedidos pagos via API por loja (2 dias por consulta: ~5 mil lojas por dia, limite de 20 mil linhas)
   const groups = []; for (let i = 0; i < todo.length; i += 2) groups.push(todo.slice(i, i + 2));

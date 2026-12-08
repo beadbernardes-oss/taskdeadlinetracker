@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
     const run = str(b.run, 40); if (!run) return fail('missing run');
     const out = rows.map((r: any) => ({
       user_id: uid, shop_id: int(r[0]), shop_name: str(r[1]), brand_id: int(r[2]) || 0, brand_name: str(r[3]),
-      city: str(r[4], 80), status: str(r[5], 20), vendor: str(r[6], 80), run_id: run,
+      city: str(r[4], 80), status: str(r[5], 20), vendor: str(r[6], 80), vendor_id: int(r[7]), app_id: int(r[8]), app_name: str(r[9], 120), run_id: run,
     })).filter((r) => r.shop_id);
     const { error } = await sb.from('col_shops').upsert(out);
     if (error) return fail(error.message, 500);

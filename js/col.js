@@ -76,10 +76,11 @@ const hhmm = (ts) => (ts ? ts.slice(11, 16) : '–');
 const minsBetween = (a, b) => (a && b ? Math.round((new Date(b.replace(' ', 'T')) - new Date(a.replace(' ', 'T'))) / 60000) : null);
 const ago = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 
-// Linhas da função col_stores: [loja, nome, marca, nome da marca, cidade, status, vendor, pagos, cancelados, timeout, loja, sem pagamento, outros]
+// Linhas da função col_stores: [loja, nome, marca, nome da marca, cidade, status, vendor, pagos, cancelados, timeout, loja, sem pagamento, outros, id do app, nome do app]
 const toStore = (a) => ({
   id: a[0], name: a[1] || `Store ${a[0]}`, brandId: a[2] || 0, brand: a[3] || '', city: a[4] || '', status: a[5] || '', vendor: a[6] || 'Unknown',
   paid: a[7] || 0, all: a[8] || 0, timeout: a[9] || 0, merchant: a[10] || 0, nopay: a[11] || 0, other: a[12] || 0,
+  appId: a[13] || null, appName: a[14] || '',
 });
 const toVendor = (a) => ({ vendor: a[0], shops: a[1] || 0, paid: a[2] || 0, timeout: a[3] || 0, timeoutShops: a[4] || 0, paidCancel: a[5] || 0 });
 
@@ -194,6 +195,9 @@ const COLS = [
   { key: 'rate', label: 'Cancel rate', tip: 'Paid orders cancelled ÷ paid orders' },
 ];
 const PAGE = 100;
+const BY_LABEL = { merchant: 'Merchant ID or name', brand: 'Brand ID or name', vendor: 'POS vendor app ID or name' };
+const BY_HINT = { merchant: 'Store ID or part of the name', brand: 'Brand ID or part of the name', vendor: 'Integration app ID or vendor name' };
+const BY_NOUN = { merchant: 'merchant', brand: 'brand', vendor: 'POS vendor app' };
 
 export function Col() {
   const u = U();
@@ -261,8 +265,10 @@ export function Col() {
     const sum = (k) => pool.reduce((a, s) => a + s[k], 0);
     const all = sum('all'); const timeout = sum('timeout');
     const paid = vendor ? (res.vendors.find((v) => v.vendor === vendor)?.paid || 0) : res.paid;
-    return { all, timeout, merchant: sum('merchant'), nopay: sum('nopay'), other: sum('other'), stores: pool.filter((s) => s.all > 0).length, paid,
-      shown: cat === 'all' ? all : sum(cat), shownStores: rows.length };
+    return { all, timeout, merchant: sum('merchant'), nopay: sum('nopay'), other: sum('other'), paid,
+      shops: vendor ? (res.vendors.find((v) => v.vendor === vendor)?.shops || 0) : res.shops,
+      timeoutStores: pool.filter((s) => s.timeout > 0).length, merchantStores: pool.filter((s) => s.merchant > 0).length,
+      shown: cat === 'all' ? all : sum(cat) };
   }, [res, rows, vendor, cat]);
 
   const vendors = useMemo(() => (res ? res.vendors.filter((v) => v.timeout > 0).sort((a, b) => b.timeout - a.timeout || b.paid - a.paid) : []), [res]);
@@ -270,7 +276,7 @@ export function Col() {
   const emptyMsg = () => {
     const what = `No ${cat === 'all' ? '' : `${CAT_LABEL[cat]} `}cancellations`;
     const where = [vendor && `at ${vendor} stores`, applied.q && `for “${applied.q}”`].filter(Boolean).join(' ');
-    const tip = applied.q ? ` Check the ${applied.by === 'brand' ? 'brand' : 'merchant'} ID or name, or widen the dates.` : ' Try a wider date range.';
+    const tip = applied.q ? ` Check the ${BY_NOUN[applied.by] || 'merchant'} ID or name, or widen the dates.` : ' Try a wider date range.';
     return `${what}${where ? ` ${where}` : ''} in this period.${tip}`;
   };
   const setSortKey = (key) => setSort((s) => (s.key === key ? { key, dir: -s.dir } : { key, dir: -1 }));
@@ -286,18 +292,17 @@ export function Col() {
     </div></div></div>`;
   }
 
-  const timeoutRate = kpi ? pct(kpi.timeout, kpi.paid) : null;
   return html`<div class="col">
     <form class="col-bar" onSubmit=${search}>
       <label class="col-f"><span>Search by</span>
         <select class="col-input" value=${by} onChange=${(e) => setBy(e.target.value)}>
-          <option value="merchant">Merchant</option><option value="brand">Brand</option>
+          <option value="merchant">Merchant</option><option value="brand">Brand</option><option value="vendor">POS vendor</option>
         </select>
       </label>
-      <label class="col-f col-f-q"><span>${by === 'brand' ? 'Brand' : 'Merchant'} ID or name <i>(optional)</i></span>
+      <label class="col-f col-f-q"><span>${BY_LABEL[by]} <i>(optional)</i></span>
         <div class="col-q">
           <${Icon} n="search" s=${15} />
-          <input class="col-input" value=${q} onInput=${(e) => setQ(e.target.value)} placeholder=${by === 'brand' ? 'Brand ID or part of the name' : 'Store ID or part of the name'} />
+          <input class="col-input" value=${q} onInput=${(e) => setQ(e.target.value)} placeholder=${BY_HINT[by]} />
           ${q && html`<button type="button" class="col-q-x" aria-label="Clear search" onClick=${() => { setQ(''); if (applied?.q) run({ ...applied, q: '' }); }}><${Icon} n="x" s=${14} /></button>`}
         </div>
       </label>
@@ -316,14 +321,13 @@ export function Col() {
 
     ${err && html`<p class="col-note bad" role="alert">Could not load the data: ${err}</p>`}
 
-    ${!res ? html`<div class="col-kpis" aria-busy="true">${[0, 1, 2, 3, 4, 5].map(() => html`<div class="col-kpi col-skel-kpi" />`)}</div>` : html`
+    ${!res ? html`<div class="col-kpis" aria-busy="true">${[0, 1, 2, 3, 4].map(() => html`<div class="col-kpi col-skel-kpi" />`)}</div>` : html`
     <div class=${`col-kpis ${busy ? 'is-busy' : ''}`}>
-      <div class="col-kpi"><span>Cancelled orders</span><b>${n0(kpi.shown)}</b><small>${cat === 'all' ? `${daysIn(applied)} ${daysIn(applied) === 1 ? 'day' : 'days'}, ${rangeLabel(applied)}` : `${CAT_LABEL[cat]}, out of ${n0(kpi.all)} cancelled`}</small></div>
-      <div class="col-kpi"><span>Affected stores</span><b>${n0(cat === 'all' ? kpi.stores : kpi.shownStores)}</b><small>of ${n0(vendor ? res.vendors.find((v) => v.vendor === vendor)?.shops : res.shops)} API stores${applied.q ? ' matching the search' : ''}</small></div>
-      <div class="col-kpi" data-c="timeout"><span>Timeout API</span><b>${n0(kpi.timeout)}</b><small>${p2(timeoutRate)} of ${n0(kpi.paid)} paid API orders</small></div>
-      <div class="col-kpi" data-c="merchant"><span>Merchant cancels</span><b>${n0(kpi.merchant)}</b><small>${p2(pct(kpi.merchant, kpi.paid))} of paid API orders</small></div>
-      <div class="col-kpi" data-c="nopay"><span>No payment</span><b>${n0(kpi.nopay)}</b><small>Never paid: the store never got these</small></div>
-      <div class="col-kpi"><span>Timeout API share</span><b>${p1(pct(kpi.timeout, kpi.all))}</b><small>of all cancelled orders · ${p1(pct(kpi.timeout, kpi.all - kpi.nopay))} of paid cancels</small></div>
+      <div class="col-kpi"><span>API Orders</span><b>${n0(kpi.paid)}</b><small>Paid orders received by API in ${n0(kpi.shops)} ${kpi.shops === 1 ? 'store' : 'stores'}</small></div>
+      <div class="col-kpi" data-c="timeout"><span>Timeout Cancelled Orders</span><b>${n0(kpi.timeout)}</b><small>In ${n0(kpi.timeoutStores)} ${kpi.timeoutStores === 1 ? 'store' : 'stores'} · ${p1(pct(kpi.timeout, kpi.all))} of all cancellations</small></div>
+      <div class="col-kpi" data-c="merchant"><span>Merchant Cancelled Orders</span><b>${n0(kpi.merchant)}</b><small>In ${n0(kpi.merchantStores)} ${kpi.merchantStores === 1 ? 'store' : 'stores'} · ${p2(pct(kpi.merchant, kpi.paid))} of API orders</small></div>
+      <div class="col-kpi" data-c="nopay"><span>No Payment Cancelled Orders</span><b>${n0(kpi.nopay)}</b><small>Never paid, so the store never got them</small></div>
+      <div class="col-kpi" data-c="timeout"><span>Timeout Cancellation Rate</span><b>${p2(pct(kpi.timeout, kpi.paid))}</b><small>Timeout cancelled orders ÷ API orders</small></div>
     </div>
 
     ${vendors.length > 0 && html`<section class="col-card">
@@ -361,7 +365,7 @@ export function Col() {
           <tr class=${`col-srow ${open ? 'open' : ''}`}>
             <td class="col-x"><button type="button" class="btn btn-icon btn-xs" aria-expanded=${open} aria-label=${`${open ? 'Hide' : 'Show'} orders of ${s.name}`} onClick=${() => setOpenId(open ? null : s.id)}><${Icon} n=${open ? 'down' : 'right'} s=${15} /></button></td>
             <td class="mono">${s.id}</td>
-            <td class="col-store"><b>${s.name}</b><small>${[s.brand, s.city, s.vendor].filter(Boolean).join(' · ')}${s.status === 'Paused' ? html` <span class="col-paused">Paused</span>` : ''}</small></td>
+            <td class="col-store"><b>${s.name}</b><small title=${s.appId ? `Integration app: ${s.appName || 'unnamed'} (ID ${s.appId})` : 'No integration app found in the last 31 days'}>${[s.brand, s.city, s.vendor].filter(Boolean).join(' · ')}${s.status === 'Paused' ? html` <span class="col-paused">Paused</span>` : ''}</small></td>
             <td class="mono muted">${s.brandId || '–'}</td>
             <td class="num">${n0(s.paid)}</td>
             <td class="num"><span class="col-pill" data-c="all">${n0(s.cnt)}</span></td>
