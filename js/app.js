@@ -24,7 +24,7 @@ const VIEW_ROUTES = ROUTES.filter((r) => r.id === 'gantt' || r.id === 'okr3');
 // Acesso "Só OKR3" (ex.: chefe da head): só a aba do OKR3
 const OKR_ROUTES = ROUTES.filter((r) => r.id === 'okr3');
 const routesFor = () => (U().viewer ? (U().viewScope === 'okr3' ? OKR_ROUTES : VIEW_ROUTES) : ROUTES);
-const routeOf = () => { const list = routesFor(); const r = location.hash.replace(/^#\/?/, '').split('/')[0]; return list.find((x) => x.id === r) || list[0]; };
+const routeOf = () => { const list = routesFor(); const r = location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]; return list.find((x) => x.id === r) || list[0]; };
 
 function Filters() {
   const f = U().filters; const st = S();

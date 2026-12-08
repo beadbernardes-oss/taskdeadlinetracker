@@ -992,6 +992,26 @@ details summary { cursor: pointer; color: var(--muted); margin-bottom: 6px; }
 .col-seg button { white-space: nowrap; }
 .col-seg button.on[data-c="timeout"] { color: var(--c-timeout); }
 .col-fresh { flex-basis: 100%; margin: 0; font-size: 12.5px; color: var(--muted); }
+.col-reset { font-size: 12.5px; font-weight: 600; }
+.col-cat-row { display: flex; align-items: flex-start; gap: 8px 14px; flex-wrap: wrap; }
+.col-defs { font-size: 12.5px; color: var(--muted); padding-top: 7px; }
+.col-defs summary { cursor: pointer; font-weight: 600; color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; list-style: none; }
+.col-defs summary::-webkit-details-marker { display: none; }
+.col-defs[open] { flex-basis: 100%; }
+.col-defs dl { display: grid; grid-template-columns: max-content minmax(0, 72ch); gap: 6px 14px; margin: 10px 0 2px; }
+.col-defs dt { font-weight: 600; color: var(--text); }
+.col-defs dd { margin: 0; line-height: 1.5; }
+.col-scope { margin: -4px 0 -6px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.col-scope b { color: var(--text); font-weight: 600; }
+.col-problem { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-radius: var(--r); background: var(--danger-soft); color: var(--p0-text); font-size: 13px; }
+.col-problem details { flex-basis: 100%; color: var(--muted); }
+.col-problem summary { cursor: pointer; font-size: 12px; }
+.col-problem code { display: block; margin-top: 4px; white-space: pre-wrap; word-break: break-word; }
+.col-nomatch { padding: 16px 18px; }
+.col-nomatch p { margin: 0 0 10px; }
+.col-nomatch-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.col-osum { margin: 8px 0 4px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.col-osum b { color: var(--text); font-weight: 600; }
 .col-fresh b { color: var(--text); font-weight: 600; }
 
 /* Período */
@@ -1062,8 +1082,7 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--text) !impo
 .col-paused { display: inline-block; font-size: 11px; font-weight: 600; color: var(--c-merchant); background: var(--c-merchant-bg); border-radius: 99px; padding: 0 7px; line-height: 17px; margin-left: 2px; }
 .col-pill { display: inline-block; min-width: 26px; text-align: center; padding: 0 8px; border-radius: 99px; line-height: 22px; font-weight: 650; background: var(--c-timeout-bg); color: var(--c-timeout); }
 .col-strong { font-weight: 650; }
-.col-zero { color: var(--faint); }
-.col-hot { color: var(--p0-text); font-weight: 650; }
+.col-zero { color: var(--muted); }
 .col-link { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--text); cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
 .col-link:hover, .col-link[aria-pressed="true"] { color: var(--accent); text-decoration-color: currentColor; }
 .col-vtable tbody tr:hover > * { background: var(--surface-2); }
@@ -1089,6 +1108,11 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--text) !impo
 .col-empty b { font-size: 14.5px; }
 .col-empty p { margin: 4px 0 0; color: var(--muted); line-height: 1.55; }
 
+/* Cabeçalho da tabela de lojas fica preso sob a barra superior quando há largura para não rolar de lado */
+@media (min-width: 1101px) {
+  .col-stablewrap { overflow: visible; }
+  .col-stable thead th { position: sticky; top: 59px; z-index: 3; }
+}
 @media (max-width: 1280px) { .col-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 1080px) { .col-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) {
@@ -1102,5 +1126,11 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--text) !impo
   .col-dr-note { flex-basis: 100%; margin: 0; }
   .col-kpi b { font-size: 24px; }
   .col-orders { padding: 8px 10px 12px; }
+  /* No celular, a tabela mostra só loja, categoria e taxa; o resto fica no detalhe */
+  .col-stable [data-k="id"], .col-stable [data-k="paid"], .col-stable [data-k="merchant"], .col-stable [data-k="nopay"],
+  .col-vtable [data-k="timeoutShops"], .col-vtable [data-k="paid"], .col-otable .col-oid, .col-otable .col-oby { display: none; }
+  .col-store { min-width: 140px; }
+  .col-stable th, .col-stable td { padding-left: 6px; padding-right: 6px; }
+  .col-stable thead th { white-space: normal; }
 }
 @media (prefers-reduced-motion: reduce) { .col-skel, .col-skel-kpi { animation: none; } .col-sort .ic { transition: none; } }
