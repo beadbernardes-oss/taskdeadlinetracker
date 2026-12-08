@@ -1121,8 +1121,8 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--text) !impo
 @media (min-width: 1101px) {
   .col-stablewrap { overflow: visible; }
   /* O título do cartão (categoria e período) também fica preso, logo acima do cabeçalho da tabela */
-  .col-scard .col-card-h { position: sticky; top: 59px; z-index: 4; background: var(--surface); padding-top: 8px; margin-top: -8px; }
-  .col-stable thead th { position: sticky; top: var(--col-th-top, 97px); z-index: 3; }
+  .col-scard .col-card-h { position: sticky; top: 63px; z-index: 4; background: var(--surface); padding-top: 8px; margin-top: -8px; }
+  .col-stable thead th { position: sticky; top: var(--col-th-top, 103px); z-index: 3; }
 }
 @media (max-width: 1280px) {
   .col-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
