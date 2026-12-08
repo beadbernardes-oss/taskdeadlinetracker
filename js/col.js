@@ -171,7 +171,9 @@ function Orders({ store, range, cat }) {
   }, [store.id, range.from, range.to]);
   if (err) return html`<div class="col-orders"><p class="col-note bad">Could not load the orders: ${err}</p></div>`;
   if (!rows) return html`<div class="col-orders" aria-busy="true">${[0, 1, 2].map(() => html`<div class="col-skel" />`)}</div>`;
-  const list = rows.map((o) => ({ ...o, cat: catOf(o) })).filter((o) => cat === 'all' || o.cat === cat);
+  // Mais recentes primeiro, pela hora do pedido (a coluna que aparece)
+  const list = rows.map((o) => ({ ...o, cat: catOf(o) })).filter((o) => cat === 'all' || o.cat === cat)
+    .sort((x, y) => (y.order_ts || '').localeCompare(x.order_ts || ''));
   const multiDay = range.from !== range.to;
   if (!list.length) return html`<div class="col-orders"><p class="col-note">No ${cat === 'all' ? '' : `${CAT_LABEL[cat]} `}cancellations for this store in the period.</p></div>`;
   return html`<div class="col-orders">
