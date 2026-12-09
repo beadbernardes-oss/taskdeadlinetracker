@@ -637,7 +637,7 @@ export function Col() {
     const sv = sevOf(x.cnt, base, x.rate, ref);
     if (!sv) return txt;
     const exp = (base * ref) / 100;
-    const tip = `${n0(x.cnt)} cancellations where about ${exp < 10 ? exp.toFixed(1) : n0(Math.round(exp))} would be expected at the overall rate (${r2(ref)}): ${sv === 'crit' ? 'far above it' : 'above it'}`;
+    const tip = `${n0(x.cnt)} cancellations where ${exp < 0.1 ? 'less than 0.1' : `about ${exp < 10 ? exp.toFixed(1) : n0(Math.round(exp))}`} would be expected at the overall rate (${r2(ref)}): ${sv === 'crit' ? 'far above it' : 'above it'}`;
     return html`<span class=${`col-sev col-sev-${sv}`} title=${tip}>${txt}<span class="sr-only">, ${sv === 'crit' ? 'far above' : 'above'} the overall rate</span></span>`;
   };
   const cell = (x, k) => {
