@@ -193,9 +193,14 @@ const MAX_ORDERS = 1000; // o Supabase devolve no máximo 1.000 linhas por consu
 const FIRST_ORDERS = 20; // mostra os 20 mais recentes; o resto sob "Show all"
 const NOT_TIMEOUT = 'code.is.null,code.not.in.(5042,5046)';
 // A categoria é filtrada no banco (antes do limite de linhas), com a mesma regra da função col_refresh_day
-function ordersQuery(store, range, cat) {
+function ordersQuery(store, range, cat, reason) {
   let qy = sb.from('col_orders').select('order_id, dt, order_ts, cancel_ts, code, initiator, paid', { count: 'exact' })
     .eq('shop_id', store.id).gte('dt', range.from).lte('dt', range.to);
+  // Motivo escolhido: mesmo código e, em Other, quem cancelou
+  if (reason) {
+    qy = reason.code === -1 ? qy.is('code', null) : qy.eq('code', reason.code);
+    if (reason.cat === 'other') qy = reason.grp === 0 ? qy.is('initiator', null) : qy.eq('initiator', reason.grp);
+  }
   if (cat === 'nopay') qy = qy.eq('paid', false);
   if (cat === 'timeout') qy = qy.eq('paid', true).in('code', TIMEOUT_CODES);
   if (cat === 'merchant') qy = qy.eq('paid', true).eq('initiator', 2).or(NOT_TIMEOUT);
@@ -204,19 +209,19 @@ function ordersQuery(store, range, cat) {
 }
 const median = (xs) => { const v = xs.filter((x) => x != null).sort((a, b) => a - b); return v.length ? v[Math.floor((v.length - 1) / 2)] : null; };
 
-function Orders({ store, range, cat }) {
+function Orders({ store, range, cat, reason }) {
   const [state, setState] = useState(null); // { rows, total } | { err }
   const [tick, setTick] = useState(0);
   const [all, setAll] = useState(false);
   useEffect(() => {
     let live = true;
     setState(null); setAll(false);
-    db(() => ordersQuery(store, range, cat)).then(({ data, error, count }) => {
+    db(() => ordersQuery(store, range, cat, reason)).then(({ data, error, count }) => {
       if (!live) return;
       setState(error ? { err: error.message } : { rows: data || [], total: count ?? (data || []).length });
     });
     return () => { live = false; };
-  }, [store.id, range.from, range.to, cat, tick]);
+  }, [store.id, range.from, range.to, cat, reason && reason.key, tick]);
   if (!state) return html`<div class="col-orders" aria-busy="true">${[0, 1, 2].map(() => html`<div class="col-skel" />`)}</div>`;
   if (state.err) return html`<div class="col-orders"><${Problem} what="Could not load this merchant's orders." detail=${state.err} onRetry=${() => setTick(tick + 1)} /></div>`;
   const list = state.rows.map((o) => ({ ...o, cat: catOf(o), mins: minsBetween(o.order_ts, o.cancel_ts) }));
@@ -276,6 +281,14 @@ const PILL_RATE = 1; const PILL_COUNT = 3; const VPILL_RATE = 0.5; // quando o t
 const r1 = (v) => (v == null ? '–' : v > 0 && v < 0.1 ? '<0.1%' : `${v.toFixed(1)}%`);
 const r2 = (v) => (v == null ? '–' : `${v.toFixed(2)}%`);
 
+// ---------- Motivos (segundo nível das categorias) ----------
+// Em Other, os motivos ficam agrupados por quem cancelou
+const GRP_LABEL = { 0: 'Not recorded', 1: 'Customer', 3: 'Customer service', 4: 'System' };
+const reasonText = (code) => REASON[code] || (code === -1 ? 'No cancel code' : `Cancel code ${code}`);
+const toReason = (a) => ({ cat: a[0], grp: Number(a[1]) || 0, code: Number(a[2]), cnt: a[3] || 0, shops: a[4] || 0, key: `${a[0]}:${Number(a[1]) || 0}:${Number(a[2])}`, label: reasonText(Number(a[2])) });
+const parseReason = (k) => { const m = /^(timeout|merchant|nopay|other):(\d+):(-?\d+)$/.exec(k || ''); return m ? { cat: m[1], grp: Number(m[2]), code: Number(m[3]), key: k, label: reasonText(Number(m[3])) } : null; };
+const TOP_REASONS = 6; const TOP_PER_GROUP = 3;
+
 // ---------- Painel ----------
 const COL_ORDER = ['paid', 'cnt', 'timeout', 'merchant', 'other', 'nopay', 'rate'];
 const COL_TIP = {
@@ -318,6 +331,41 @@ const metrics = (stores, paid, shops) => {
   return m;
 };
 
+// Tabela "Cancellations by reason": na categoria, os motivos mais comuns; em Other, agrupados por quem cancelou;
+// em All, agrupados por categoria. Clicar num motivo filtra caixas, vendors e lojas.
+function ReasonTable({ reasons, cat, reason, onPick, all, onToggleAll }) {
+  const total = reasons.reduce((a, r) => a + r.cnt, 0);
+  const groupBy = cat === 'all' ? (r) => r.cat : cat === 'other' ? (r) => r.grp : null;
+  const groupName = (g) => (cat === 'all' ? CAT_LABEL[g] : GRP_LABEL[g] || 'Not recorded');
+  const groups = [];
+  if (groupBy) {
+    const m = new Map();
+    for (const r of reasons) { const g = groupBy(r); if (!m.has(g)) m.set(g, []); m.get(g).push(r); }
+    const order = cat === 'all' ? CAT_KEYS.filter((k) => m.has(k)) : [...m.keys()].sort((a, b) => m.get(b).reduce((s, r) => s + r.cnt, 0) - m.get(a).reduce((s, r) => s + r.cnt, 0));
+    for (const g of order) groups.push({ g, list: m.get(g), sum: m.get(g).reduce((s, r) => s + r.cnt, 0) });
+  }
+  const hidden = groupBy ? groups.reduce((a, x) => a + Math.max(0, x.list.length - TOP_PER_GROUP), 0) : Math.max(0, reasons.length - TOP_REASONS);
+  const row = (r, base) => html`<tr class=${reason && reason.key === r.key ? 'on' : ''}>
+    <th scope="row"><button type="button" class="col-link" aria-pressed=${!!(reason && reason.key === r.key)} onClick=${() => onPick(r)}>${r.label}</button></th>
+    <td class="num">${n0(r.cnt)}</td>
+    <td class="num">${p1(pct(r.cnt, base))}</td>
+    <td class="num">${n0(r.shops)}</td>
+  </tr>`;
+  const shareHead = cat === 'all' ? '% of category' : cat === 'other' ? '% of group' : `% of ${CAT_LABEL[cat]}`;
+  return html`<section class="col-card">
+    <div class="col-card-h"><h3>${cat === 'all' ? 'Cancellations by reason' : `${CAT_LABEL[cat]} cancellations by reason`}</h3>
+      <p class="small muted">${cat === 'other' ? 'Grouped by who cancelled. ' : cat === 'all' ? 'Grouped by category. ' : ''}Click a reason to see only its merchants and vendors.</p></div>
+    <div class="col-tablewrap"><table class="col-table col-rtable">
+      <thead><tr><th>Reason</th><th class="num">Cancellations</th><th class="num">${shareHead}</th><th class="num">Merchants</th></tr></thead>
+      <tbody>${groupBy
+        ? groups.map((x) => html`<tr class="col-grprow"><th scope="rowgroup">${groupName(x.g)}</th><td class="num">${n0(x.sum)}</td><td class="num">${cat === 'all' ? '' : p1(pct(x.sum, total))}</td><td />
+          </tr>${(all ? x.list : x.list.slice(0, TOP_PER_GROUP)).map((r) => row(r, x.sum))}`)
+        : (all ? reasons : reasons.slice(0, TOP_REASONS)).map((r) => row(r, total))}</tbody>
+    </table></div>
+    ${hidden > 0 && html`<button type="button" class="btn btn-ghost btn-sm col-more" onClick=${onToggleAll}>${all ? 'Show fewer reasons' : `Show all reasons (${n0(hidden)} more)`}</button>`}
+  </section>`;
+}
+
 export function Col() {
   const u = U();
   const h0 = useMemo(readHash, []);
@@ -338,6 +386,10 @@ export function Col() {
   const [allVendors, setAllVendors] = useState(false);
   const [shown, setShown] = useState(PAGE);
   const [hb, setHb] = useState(null); // timeouts por falta de sinal (5046) no escopo
+  const [reason, setReason] = useState(() => parseReason(h0.reason)); // motivo escolhido (segundo nível)
+  const [reasons, setReasons] = useState(null); // motivos da categoria no período | 'off' se o banco ainda não tem a função
+  const [reasonStores, setReasonStores] = useState(null); // Map loja → cancelamentos do motivo
+  const [allReasons, setAllReasons] = useState(false);
   const pendingVendor = useRef(h0.vendor || null);
   const seq = useRef(0);
   const qRef = useRef(null);
@@ -409,23 +461,57 @@ export function Col() {
   }, [q]);
   const search = (e) => { e && e.preventDefault(); if (range.from) run({ by, q: q.trim(), ...range }); };
   // Trocar de categoria mantém a loja aberta (o detalhe se refaz para a nova categoria)
-  const changeCat = (c) => { setCat(c); setSort(defaultSort(c)); if (!openId) setShown(PAGE); };
+  const changeCat = (c, keepReason) => {
+    setCat(c); setSort(defaultSort(c)); if (!openId) setShown(PAGE);
+    if (!keepReason) setReason(null);
+    setAllReasons(false);
+  };
+  // Escolher um motivo leva para a categoria dele (em All, por exemplo) e filtra o resto da aba
+  const pickReason = (r) => {
+    if (reason && reason.key === r.key) { setReason(null); return; }
+    if (cat !== r.cat) changeCat(r.cat, true);
+    setReason({ cat: r.cat, grp: r.grp, code: r.code, key: r.key, label: r.label });
+    setShown(PAGE);
+  };
   const reset = () => {
     if (!meta) return;
     const r = defRange(meta);
     setBy('merchant'); setQ(''); setRange(r); changeCat('timeout'); setVendor(null);
-    setVsort({ key: 'rate', dir: -1 }); setAllVendors(false); setOpenId(null);
+    setVsort({ key: 'rate', dir: -1 }); setAllVendors(false); setOpenId(null); setReason(null);
     run({ by: 'merchant', q: '', ...r });
     setTimeout(() => qRef.current?.focus(), 0);
   };
 
-  useEffect(() => { if (applied) writeHash({ cat: cat === 'timeout' ? '' : cat, from: applied.from, to: applied.to, by: applied.q ? applied.by : '', q: applied.q, vendor }); }, [applied, cat, vendor]);
+  useEffect(() => { if (applied) writeHash({ cat: cat === 'timeout' ? '' : cat, reason: reason?.key, from: applied.from, to: applied.to, by: applied.q ? applied.by : '', q: applied.q, vendor }); }, [applied, cat, vendor, reason]);
+
+  // Motivos da categoria no período (tabela "Cancellations by reason")
+  useEffect(() => {
+    if (!applied) return undefined;
+    let live = true; setReasons((r) => (r === 'off' ? r : null));
+    db(() => sb.rpc('col_reasons_summary', { p_from: applied.from, p_to: applied.to, p_by: applied.by, p_q: applied.q || null, p_cat: cat }))
+      .then(({ data, error }) => {
+        if (!live) return;
+        if (error) { setReasons(/PGRST202|does not exist|schema cache/i.test(`${error.code} ${error.message}`) ? 'off' : []); return; }
+        setReasons((data || []).map(toReason));
+      });
+    return () => { live = false; };
+  }, [applied, cat]);
+  // Lojas do motivo escolhido
+  useEffect(() => {
+    if (!applied || !reason) { setReasonStores(null); return undefined; }
+    let live = true; setReasonStores(null);
+    db(() => sb.rpc('col_reason_stores', { p_from: applied.from, p_to: applied.to, p_by: applied.by, p_q: applied.q || null, p_cat: reason.cat, p_grp: reason.grp, p_code: reason.code }))
+      .then(({ data, error }) => { if (live) setReasonStores(error ? new Map() : new Map((data || []).map(([id, n]) => [id, n]))); });
+    return () => { live = false; };
+  }, [applied, reason && reason.key]);
+  // Contagem de uma loja: a do motivo escolhido ou a da categoria
+  const cntOf = (x) => (reason ? (reasonStores ? reasonStores.get(x.id) || 0 : 0) : CNT[cat](x));
 
   const pool = useMemo(() => (res ? res.stores.filter((x) => !vendor || x.vendor === vendor) : []), [res, vendor]);
 
   const rows = useMemo(() => {
-    const list = pool.filter((x) => (cat === 'all' ? x.all > 0 : CNT[cat](x) > 0)).map((x) => {
-      const cnt = CNT[cat](x); const base = baseOf(cat, x);
+    const list = pool.filter((x) => (cat === 'all' && !reason ? x.all > 0 : cntOf(x) > 0)).map((x) => {
+      const cnt = cntOf(x); const base = baseOf(cat, x);
       return {
         ...x, cnt, base,
         gap: cat !== 'nopay' && x.paid === 0 && cnt > 0, // cancelado pago sem pedido pago na tabela da API
@@ -435,7 +521,7 @@ export function Col() {
       };
     });
     return sortRows(list, sort, (a, b) => b.cnt - a.cnt || a.id - b.id);
-  }, [pool, cat, sort]);
+  }, [pool, cat, sort, reason, reasonStores]);
   // Ao trocar de categoria, a loja aberta continua aberta e à vista; se ela não tem pedidos na categoria, fecha
   useEffect(() => {
     if (!openId) return;
@@ -482,7 +568,7 @@ export function Col() {
     if (!res) return [];
     const agg = new Map();
     for (const x of res.stores) {
-      const c = CNT[cat](x); if (!c) continue;
+      const c = cntOf(x); if (!c) continue;
       const g = agg.get(x.vendor) || { cnt: 0, withCnt: 0, nopay: 0 };
       g.cnt += c; g.withCnt += 1; g.nopay += x.nopay; agg.set(x.vendor, g);
     }
@@ -490,13 +576,13 @@ export function Col() {
       const g = agg.get(v.vendor); const base = cat === 'nopay' ? v.paid + g.nopay : v.paid;
       return { ...v, cnt: g.cnt, withCnt: g.withCnt, base, gap: cat !== 'nopay' && v.paid === 0, low: base < MIN_VENDOR, rate: base >= MIN_VENDOR ? pct(g.cnt, base) : null };
     }), vsort, (a, b) => b.cnt - a.cnt || String(a.vendor).localeCompare(String(b.vendor)));
-  }, [res, vsort, cat]);
+  }, [res, vsort, cat, reason, reasonStores]);
 
   const toggleSort = (setter) => (key) => setter((s) => (s.key === key ? { key, dir: -s.dir } : { key, dir: -1 }));
   // Colunas: a da categoria escolhida vira a contagem principal; Other aparece em todas; a taxa é a da categoria
   const cols = COL_ORDER.filter((k) => k !== cat).map((k) => ({
     key: k,
-    label: k === 'paid' ? 'Paid API orders' : k === 'cnt' ? CNT_LABEL[cat] : k === 'rate' ? RATE_LABEL[cat] : CNT_LABEL[k],
+    label: k === 'paid' ? 'Paid API orders' : k === 'cnt' ? (reason ? 'This reason' : CNT_LABEL[cat]) : k === 'rate' ? (reason ? 'Reason rate' : RATE_LABEL[cat]) : CNT_LABEL[k],
     tip: k === 'rate' ? `${RATE_LABEL[cat]}: see How it's counted` : COL_TIP[k] || '',
   }));
   const timeoutCell = (x, n) => {
@@ -517,7 +603,7 @@ export function Col() {
     if (k === 'timeout') return timeoutCell(x, x.timeout);
     return x[k] ? n0(x[k]) : html`<span class="col-zero">0</span>`;
   };
-  const vlabel = (k) => (k === 'withCnt' ? 'Merchants with it' : k === 'cnt' ? CNT_LABEL[cat] : k === 'rate' ? RATE_LABEL[cat] : cat === 'nopay' ? 'Orders placed' : 'Paid API orders');
+  const vlabel = (k) => (k === 'withCnt' ? 'Merchants with it' : k === 'cnt' ? (reason ? 'This reason' : CNT_LABEL[cat]) : k === 'rate' ? (reason ? 'Reason rate' : RATE_LABEL[cat]) : cat === 'nopay' ? 'Orders placed' : 'Paid API orders');
   const noMatch = !!(applied?.q && res && !res.shops);
   const scopeLabel = applied && (applied.q ? `${BY_NOUN[applied.by]} “${applied.q}”` : 'all API merchants');
   const filtersChanged = applied && (applied.by !== 'merchant' || applied.q || cat !== 'timeout' || vendor || (meta && (applied.from !== defRange(meta).from || applied.to !== defRange(meta).to)));
@@ -558,6 +644,17 @@ export function Col() {
       nopayRate: { label: 'No Payment Cancellation Rate', value: r2(k.rate.nopay), note: 'Never-paid orders ÷ orders placed (paid + never paid)', delta: delta(k.rate.nopay, p.rate?.nopay, true) },
       otherRate: { label: 'Other Cancellation Rate', value: r2(k.rate.other), note: 'Paid orders cancelled for other reasons ÷ paid API orders', delta: delta(k.rate.other, p.rate?.other, true) },
     };
+    if (reason) {
+      const n = reasonStores ? pool.reduce((a, x) => a + (reasonStores.get(x.id) || 0), 0) : null;
+      const base = cat === 'nopay' ? k.paid + k.nopay : k.paid;
+      const hit = reasonStores ? pool.filter((x) => reasonStores.get(x.id)).length : 0;
+      const of = cat === 'nopay' ? 'orders placed (paid + never paid)' : 'paid API orders';
+      return [
+        { ...B.api, id: 'api' },
+        { id: 'reason', label: `${CAT_LABEL[cat]} · ${reason.label}`, value: n == null ? '…' : n0(n), red: cat === 'timeout' && n > 0, note: `${stores(hit)} · ${p1(pct(n || 0, k[cat]))} of ${CAT_LABEL[cat]} cancellations` },
+        { id: 'reasonRate', label: 'Reason Cancellation Rate', value: n == null ? '…' : r2(pct(n, base)), note: `Cancellations with this reason ÷ ${of}` },
+      ];
+    }
     const pick = {
       timeout: ['api', 'timeout', 'timeoutRate'], merchant: ['api', 'merchant', 'merchantRate'],
       nopay: ['api', 'nopay', 'nopayRate'], other: ['api', 'other', 'otherRate'],
@@ -567,6 +664,7 @@ export function Col() {
   };
 
   const emptyMsg = () => {
+    if (reason && !reasonStores) return 'Loading the merchants for this reason…';
     const what = `No ${cat === 'all' ? '' : `${CAT_LABEL[cat]} `}cancellations`;
     const where = [vendor && `at ${vendor} merchants`, applied.q && `for “${applied.q}”`].filter(Boolean).join(' ');
     const tip = applied.q ? ` Check the ${BY_NOUN[applied.by] || 'merchant'} ID or name, or widen the dates.` : ' Try a wider date range.';
@@ -609,6 +707,7 @@ export function Col() {
           <div class="seg col-seg" role="radiogroup" aria-label="Cancellation category" onKeyDown=${segKey}>
             ${CATS.map((c) => html`<button type="button" role="radio" aria-checked=${cat === c.value} tabindex=${cat === c.value ? 0 : -1} class=${cat === c.value ? 'on' : ''} data-c=${c.value} onClick=${() => changeCat(c.value)}>${c.label}</button>`)}
           </div>
+          ${reason && html`<span class="chip col-rchip">${reason.label}<button type="button" class="chip-x" aria-label=${`Remove the reason filter ${reason.label}`} onClick=${() => setReason(null)}><${Icon} n="x" s=${12} /></button></span>`}
           <details class="col-defs">
             <summary>How it's counted</summary>
             <dl>${DEFS.map(([t, d]) => html`<dt>${t}</dt><dd>${d}</dd>`)}</dl>
@@ -634,8 +733,10 @@ export function Col() {
       ${kpiBoxes().map((b) => html`<div class="col-kpi" data-id=${b.id} data-c=${b.red ? 'timeout' : null}><span>${b.label}</span><b>${b.value}</b><small>${b.note}</small>${b.delta && html`<small class="col-delta">${b.delta}</small>`}</div>`)}
     </div>
 
+    ${Array.isArray(reasons) && reasons.length > 0 && html`<${ReasonTable} reasons=${reasons} cat=${cat} reason=${reason} onPick=${pickReason} all=${allReasons} onToggleAll=${() => setAllReasons(!allReasons)} />`}
+
     ${vendors.length > 0 && html`<section class="col-card">
-      <div class="col-card-h"><h3>${VENDOR_TITLE[cat]}</h3><p class="small muted">Click a vendor to see only its merchants.</p></div>
+      <div class="col-card-h"><h3>${reason ? `“${reason.label}” by POS vendor` : VENDOR_TITLE[cat]}</h3><p class="small muted">Click a vendor to see only its merchants.</p></div>
       <div class="col-tablewrap"><table class="col-table col-vtable">
         <thead><tr><th>POS vendor</th>${VCOLS.map((c) => html`<${SortTh} col=${c} sort=${vsort} onSort=${toggleSort(setVsort)} label=${vlabel(c.key)} />`)}</tr></thead>
         <tbody>${(allVendors ? vendors : vendors.slice(0, 6)).map((v) => html`<tr class=${vendor === v.vendor ? 'on' : ''}>
@@ -651,7 +752,7 @@ export function Col() {
 
     <section class="col-card col-scard">
       <div class="col-card-h col-card-row">
-        <h3>${cat === 'all' ? 'Cancelled orders' : `${CAT_LABEL[cat]} cancellations`} by merchant</h3>
+        <h3>${reason ? `“${reason.label}” cancellations by merchant` : `${cat === 'all' ? 'Cancelled orders' : `${CAT_LABEL[cat]} cancellations`} by merchant`}</h3>
         ${vendor && html`<span class="chip">${vendor}<button type="button" class="chip-x" aria-label=${`Remove the ${vendor} filter`} onClick=${() => setVendor(null)}><${Icon} n="x" s=${12} /></button></span>`}
         <span class="grow" />
         <span class="small muted" aria-live="polite">${rangeLabel(applied)} · ${totalShown} · ${plural(rows.length, 'merchant', 'merchants')}</span>
@@ -671,7 +772,7 @@ export function Col() {
             <td class="col-store"><b>${x.name}</b><small>${[x.brand && (x.brandId ? `${x.brand} (${x.brandId})` : x.brand), x.city, x.vendor].filter(Boolean).join(' · ')}${x.appId ? html` <span class="col-app">app ${x.appName && x.appName !== x.vendor ? `${x.appName} ` : ''}#${x.appId}</span>` : ''}${x.status === 'Paused' ? html` <span class="col-paused">Paused</span>` : ''}</small></td>
             ${cols.map((c) => html`<td class=${`num ${c.key === 'cnt' ? 'col-strong' : ''}`} data-k=${c.key}>${cell(x, c.key)}</td>`)}
           </tr>
-          ${open && html`<tr class="col-orow"><td colspan=${3 + cols.length}><${Orders} store=${x} range=${applied} cat=${cat} /></td></tr>`}`; })}
+          ${open && html`<tr class="col-orow"><td colspan=${3 + cols.length}><${Orders} store=${x} range=${applied} cat=${cat} reason=${reason} /></td></tr>`}`; })}
         </tbody>
       </table></div>
       ${rows.length > shown && html`<button type="button" class="btn btn-ghost btn-sm col-more" onClick=${() => setShown(shown + PAGE)}>Show ${n0(Math.min(PAGE, rows.length - shown))} more of ${n0(rows.length - shown)} merchants</button>`}`}

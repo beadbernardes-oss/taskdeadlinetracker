@@ -1095,6 +1095,14 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--text) !impo
 .col-link { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--text); cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
 .col-link:hover, .col-link[aria-pressed="true"] { color: var(--accent); text-decoration-color: currentColor; }
 .col-vtable tbody tr:hover > * { background: var(--surface-2); }
+/* Tabela de motivos (segundo nível das categorias) */
+.col-rtable tbody tr:hover > * { background: var(--surface-2); }
+.col-rtable tr.on > * { background: var(--accent-soft); }
+.col-rtable tbody th[scope="row"] { padding-left: 28px; font-weight: 500; }
+.col-grprow > * { background: var(--surface-2); font-size: 12px; font-weight: 650; color: var(--text); text-transform: uppercase; letter-spacing: .03em; }
+.col-grprow:hover > * { background: var(--surface-2) !important; }
+.col-rchip { align-self: center; max-width: 320px; }
+.col-rchip { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .col-vtable tr.on > * { background: var(--accent-soft); }
 .col-more { margin: 6px 12px 4px; }
 .col-note { margin: 4px 16px 10px; color: var(--muted); font-size: 13px; }
