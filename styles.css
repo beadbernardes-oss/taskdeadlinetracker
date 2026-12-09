@@ -1055,6 +1055,17 @@ details summary { cursor: pointer; color: var(--muted); margin-bottom: 6px; }
 /* Em All, as taxas ficam embaixo das contagens da mesma categoria */
 .col-kpis-all [data-id="timeoutRate"] { grid-column-start: 2; }
 .col-delta { color: var(--muted); font-size: 12px; margin-top: 1px; }
+/* Detratores: a variação que piorou em vermelho (e a caixa ganha contorno), a que melhorou em verde */
+.col-delta.is-worse { color: var(--p0-text); font-weight: 600; }
+.col-delta.is-better { color: var(--p3-text); }
+.col-kpi.is-worse { border-color: color-mix(in srgb, var(--danger) 50%, var(--border)); background: color-mix(in srgb, var(--danger-soft) 40%, var(--surface)); }
+/* Taxa muito acima da geral: 'far above' preenchido em vermelho, 'above' contornado em âmbar */
+.col-sev { display: inline-block; border-radius: 99px; padding: 0 8px; line-height: 20px; font-weight: 650; font-variant-numeric: tabular-nums; border: 1px solid transparent; }
+.col-sev-crit { background: var(--danger-soft); color: var(--p0-text); }
+.col-sev-warn { border-color: color-mix(in srgb, var(--warn) 55%, transparent); color: var(--p1-text); }
+.col-sevkey { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 12px; color: var(--muted); cursor: help; }
+.col-sevkey .col-sev { font-size: 11.5px; line-height: 17px; padding: 0 7px; font-weight: 600; }
+.col-subrow { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; justify-content: space-between; }
 .col-kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 14px 16px 13px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .col-kpi > span { font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .col-kpi b { font-size: 28px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin-top: 4px; }

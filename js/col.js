@@ -276,7 +276,28 @@ const RATE_LABEL = { timeout: 'Timeout rate', merchant: 'Merchant rate', nopay: 
 const CNT_LABEL = { timeout: 'Timeout API', merchant: 'Merchant', nopay: 'No payment', other: 'Other', all: 'Paid cancelled' };
 const VENDOR_TITLE = { timeout: 'Timeout API by POS vendor', merchant: 'Merchant cancellations by POS vendor', nopay: 'No payment by POS vendor', other: 'Other cancellations by POS vendor', all: 'Paid cancellations by POS vendor' };
 const MIN_STORE = 20; const MIN_VENDOR = 200; // volume mínimo para a taxa não enganar
-const PILL_RATE = 1; const PILL_COUNT = 3; const VPILL_RATE = 0.5; // quando o timeout merece a bolinha vermelha
+// Detratores: a contagem fica tão acima do que a taxa geral daria para aquele volume que não parece acaso
+// (cauda de Poisson; com volume alto, aproximação normal). 'crit' = chance < 0,1% e taxa ≥ 2× a geral;
+// 'warn' = chance < 1% e taxa ≥ 1,5× a geral.
+const erfc = (x) => {
+  const t = 1 / (1 + 0.5 * Math.abs(x));
+  const r = t * Math.exp(-x * x - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851973 + t * (-0.82215223 + t * 0.17087277)))))))));
+  return x >= 0 ? r : 2 - r;
+};
+const poissonTail = (k, lam) => { // P(X ≥ k)
+  if (k <= 0) return 1;
+  if (lam <= 0) return 0;
+  if (lam > 50) return 0.5 * erfc((k - 0.5 - lam) / Math.sqrt(lam) / Math.SQRT2);
+  let term = Math.exp(-lam); let cdf = term;
+  for (let i = 1; i < k; i++) { term *= lam / i; cdf += term; }
+  return Math.max(0, 1 - cdf);
+};
+const sevOf = (cnt, base, rate, ref) => {
+  if (!ref || !base || rate == null || rate < 1.5 * ref) return null;
+  const p = poissonTail(cnt, (base * ref) / 100);
+  return p < 0.001 && rate >= 2 * ref ? 'crit' : p < 0.01 ? 'warn' : null;
+};
+const SevKey = ({ v, label }) => (v == null ? null : html`<span class="col-sevkey" title="Highlighted when the count is too far above what the overall rate predicts for that volume to be chance">vs overall ${label.toLowerCase()} ${r2(v)}: <span class="col-sev col-sev-crit">far above</span><span class="col-sev col-sev-warn">above</span></span>`);
 // Taxas: na tabela de lojas, uma casa; nas caixas e na tabela de vendors (valores pequenos), duas
 const r1 = (v) => (v == null ? '–' : v > 0 && v < 0.1 ? '<0.1%' : `${v.toFixed(1)}%`);
 const r2 = (v) => (v == null ? '–' : `${v.toFixed(2)}%`);
@@ -547,6 +568,16 @@ export function Col() {
     const v = vendor && res.vendors.find((x) => x.vendor === vendor);
     return metrics(pool, v ? v.paid : res.paid, v ? v.shops : res.shops);
   }, [res, pool, vendor]);
+  // Taxa geral de referência para marcar detratores: nas lojas, a mesma das caixas; nos vendors, a de todo o escopo
+  const benchOf = (stores, paid) => {
+    if (reason && !reasonStores) return null;
+    let n = 0; let np = 0;
+    for (const x of stores) { n += cntOf(x); np += x.nopay; }
+    const base = cat === 'nopay' ? paid + np : paid;
+    return base ? pct(n, base) : null;
+  };
+  const bench = useMemo(() => (kpi ? benchOf(pool, kpi.paid) : null), [kpi, pool, cat, reason, reasonStores]);
+  const vbench = useMemo(() => (res ? benchOf(res.stores, res.paid) : null), [res, cat, reason, reasonStores]);
   const pkpi = useMemo(() => {
     if (!prev) return null;
     const pp = prev.stores.filter((x) => !vendor || x.vendor === vendor);
@@ -597,17 +628,20 @@ export function Col() {
   }));
   const timeoutCell = (x, n) => {
     if (!n) return html`<span class="col-zero">0</span>`;
-    // Bolinha só quando o timeout pesa (taxa ≥ 1% ou, com pouco volume, 3+ timeouts); senão, número em vermelho
-    const strong = (x.trate != null && x.trate >= PILL_RATE) || (x.trate == null && n >= PILL_COUNT);
-    return strong ? html`<span class="col-pill">${n0(n)}</span>` : html`<span class="col-red">${n0(n)}</span>`;
+    return html`<span class="col-red">${n0(n)}</span>`;
   };
-  const rateCell = (x, base, minN) => {
+  const rateCell = (x, base, minN, ref) => {
     if (x.gap) return html`<span class="col-gap" title="Paid cancellations found, but no paid API orders in the API table for this period">data gap</span>`;
     if (x.low) return html`<span class="col-zero" title=${`Fewer than ${minN} orders in the base: not ranked by rate`}>${n0(x.cnt)} of ${n0(base)}</span>`;
-    return minN === MIN_VENDOR ? r2(x.rate) : r1(x.rate);
+    const txt = minN === MIN_VENDOR ? r2(x.rate) : r1(x.rate);
+    const sv = sevOf(x.cnt, base, x.rate, ref);
+    if (!sv) return txt;
+    const exp = (base * ref) / 100;
+    const tip = `${n0(x.cnt)} cancellations where about ${exp < 10 ? exp.toFixed(1) : n0(Math.round(exp))} would be expected at the overall rate (${r2(ref)}): ${sv === 'crit' ? 'far above it' : 'above it'}`;
+    return html`<span class=${`col-sev col-sev-${sv}`} title=${tip}>${txt}<span class="sr-only">, ${sv === 'crit' ? 'far above' : 'above'} the overall rate</span></span>`;
   };
   const cell = (x, k) => {
-    if (k === 'rate') return rateCell(x, x.base, MIN_STORE);
+    if (k === 'rate') return rateCell(x, x.base, MIN_STORE, bench);
     if (k === 'paid') return n0(x.paid);
     if (k === 'cnt') return cat === 'timeout' ? timeoutCell(x, x.cnt) : n0(x.cnt);
     if (k === 'timeout') return timeoutCell(x, x.timeout);
@@ -631,20 +665,22 @@ export function Col() {
   };
 
   // Variação contra o período anterior de mesmo tamanho
-  const delta = (now, before, isRate) => {
+  const delta = (now, before, isRate, upIsGood) => {
     if (!pkpi || now == null || before == null) return null;
     const lbl = `vs ${rangeLabel(pkpi.range)}`;
-    if (isRate) { const d = now - before; return `${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(2)} pp ${lbl}`; }
-    if (!before) return now ? `new ${lbl}` : null;
-    const d = ((now - before) / before) * 100;
-    return `${d >= 0 ? '+' : '−'}${Math.abs(d) < 10 ? Math.abs(d).toFixed(1) : Math.round(Math.abs(d))}% ${lbl}`;
+    const rel = before ? (now - before) / before : now ? 1 : 0;
+    const tone = Math.abs(rel) < 0.05 ? null : (rel > 0) === !!upIsGood ? 'better' : 'worse';
+    if (isRate) { const d = now - before; return { tone, text: `${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(2)} pp ${lbl}` }; }
+    if (!before) return now ? { tone, text: `new ${lbl}` } : null;
+    const d = rel * 100;
+    return { tone, text: `${d >= 0 ? '+' : '−'}${Math.abs(d) < 10 ? Math.abs(d).toFixed(1) : Math.round(Math.abs(d))}% ${lbl}` };
   };
   // Caixas de números: cada categoria mostra só as suas; All mostra todas (contagens numa linha, taxas embaixo)
   const kpiBoxes = () => {
     const k = kpi; const p = pkpi || {};
     const stores = (n) => `In ${plural(n, 'merchant', 'merchants')}`;
     const B = {
-      api: { label: 'API Orders', value: n0(k.paid), note: `Paid orders received by API in ${plural(k.shops, 'merchant', 'merchants')}`, delta: delta(k.paid, p.paid) },
+      api: { label: 'API Orders', value: n0(k.paid), note: `Paid orders received by API in ${plural(k.shops, 'merchant', 'merchants')}`, delta: delta(k.paid, p.paid, false, true) },
       timeout: { label: 'Timeout Cancelled Orders', value: n0(k.timeout), red: k.timeout > 0, note: `${stores(k.stores.timeout)}${hb == null ? ' · counting no heartbeat…' : hb ? ` · ${n0(hb)} with no heartbeat` : ''}`, delta: delta(k.timeout, p.timeout) },
       merchant: { label: 'Merchant Cancelled Orders', value: n0(k.merchant), note: stores(k.stores.merchant), delta: delta(k.merchant, p.merchant) },
       nopay: { label: 'No Payment Cancelled Orders', value: n0(k.nopay), note: `${stores(k.stores.nopay)} · never paid, so the merchant never got them`, delta: delta(k.nopay, p.nopay) },
@@ -741,7 +777,7 @@ export function Col() {
     <div class="col-summary">
     <p class="col-scope" aria-live="polite">Showing <b>${rangeLabel(applied)}</b> · ${scopeLabel}${busy ? ' · updating…' : ''}</p>
     <div class=${`col-kpis ${cat === 'all' ? 'col-kpis-all' : 'col-kpis-cat'} ${busy ? 'is-busy' : ''}`}>
-      ${kpiBoxes().map((b) => html`<div class="col-kpi" data-id=${b.id} data-c=${b.red ? 'timeout' : null}><span>${b.label}</span><b>${b.value}</b><small>${b.note}</small>${b.delta && html`<small class="col-delta">${b.delta}</small>`}</div>`)}
+      ${kpiBoxes().map((b) => { const worse = b.id !== 'api' && b.delta?.tone === 'worse'; return html`<div class=${`col-kpi ${worse ? 'is-worse' : ''}`} data-id=${b.id} data-c=${b.red ? 'timeout' : null}><span>${b.label}</span><b>${b.value}</b><small>${b.note}</small>${b.delta && html`<small class=${`col-delta ${b.delta.tone ? `is-${b.delta.tone}` : ''}`}>${b.delta.text}${b.delta.tone && html`<span class="sr-only">, ${b.delta.tone}</span>`}</small>`}</div>`; })}
     </div>
     </div>
 
@@ -749,15 +785,15 @@ export function Col() {
     ${reasons !== 'off' && !(Array.isArray(reasons) && !reasons.length) && html`<${ReasonTable} reasons=${reasons} cat=${cat} reason=${reason} onPick=${pickReason} all=${allReasons} onToggleAll=${() => setAllReasons(!allReasons)} />`}
 
     ${vendors.length > 0 && html`<section class="col-card">
-      <div class="col-card-h"><h3>${reason ? `“${reason.label}” by POS vendor` : VENDOR_TITLE[cat]}</h3><p class="small muted">Click a vendor to see only its merchants.</p></div>
+      <div class="col-card-h"><h3>${reason ? `“${reason.label}” by POS vendor` : VENDOR_TITLE[cat]}</h3><p class="small muted col-subrow"><span>Click a vendor to see only its merchants.</span><${SevKey} v=${vbench} label=${reason ? 'reason rate' : RATE_LABEL[cat]} /></p></div>
       <div class="col-tablewrap"><table class="col-table col-vtable">
         <thead><tr><th>POS vendor</th>${VCOLS.map((c) => html`<${SortTh} col=${c} sort=${vsort} onSort=${toggleSort(setVsort)} label=${vlabel(c.key)} />`)}</tr></thead>
         <tbody>${(allVendors ? vendors : vendors.slice(0, 6)).map((v) => html`<tr class=${vendor === v.vendor ? 'on' : ''}>
           <th scope="row"><button type="button" class="col-link" aria-pressed=${vendor === v.vendor} onClick=${() => { setVendor(vendor === v.vendor ? null : v.vendor); setShown(PAGE); }}>${v.vendor}</button></th>
           <td class="num" data-k="withCnt">${n0(v.withCnt)} <span class="muted">of ${n0(v.shops)}</span></td>
-          <td class="num" data-k="cnt">${cat === 'timeout' ? (v.rate != null && v.rate >= VPILL_RATE ? html`<span class="col-pill">${n0(v.cnt)}</span>` : html`<span class="col-red">${n0(v.cnt)}</span>`) : n0(v.cnt)}</td>
+          <td class="num" data-k="cnt">${cat === 'timeout' ? html`<span class="col-red">${n0(v.cnt)}</span>` : n0(v.cnt)}</td>
           <td class="num" data-k="base">${n0(v.base)}</td>
-          <td class="num" data-k="rate">${rateCell(v, v.base, MIN_VENDOR)}</td>
+          <td class="num" data-k="rate">${rateCell(v, v.base, MIN_VENDOR, vbench)}</td>
         </tr>`)}</tbody>
       </table></div>
       ${vendors.length > 6 && html`<button type="button" class="btn btn-ghost btn-sm col-more" onClick=${() => setAllVendors(!allVendors)}>${allVendors ? 'Show fewer vendors' : `Show all ${vendors.length} vendors`}</button>`}
@@ -769,6 +805,7 @@ export function Col() {
         <h3>${reason ? `“${reason.label}” cancellations by merchant` : `${cat === 'all' ? 'Cancelled orders' : `${CAT_LABEL[cat]} cancellations`} by merchant`}</h3>
         ${vendor && html`<span class="chip">${vendor}<button type="button" class="chip-x" aria-label=${`Remove the ${vendor} filter`} onClick=${() => setVendor(null)}><${Icon} n="x" s=${12} /></button></span>`}
         <span class="grow" />
+        <${SevKey} v=${bench} label=${reason ? 'reason rate' : RATE_LABEL[cat]} />
         <span class="small muted" aria-live="polite">${rangeLabel(applied)} · ${totalShown} · ${plural(rows.length, 'merchant', 'merchants')}</span>
       </div>
       ${!rows.length ? html`<p class="col-note">${emptyMsg()}</p>` : html`
