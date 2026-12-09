@@ -471,7 +471,7 @@ export function Col() {
     (async () => {
       const { data, error } = await db(() => sb.from('col_sync').select('data, updated_at').maybeSingle());
       if (error) { setMeta(null); setErr({ msg: setupMsg(error) }); return; }
-      setMeta(data ? { ...data.data, syncedAt: data.updated_at } : null);
+      setMeta(data ? { ...data.data, syncedAt: data.data?.syncedAt || data.updated_at } : null); // a hora da carga de dados, não a da lista de vendors
     })();
   }, [u.cloud]);
   // Com a sincronização em mãos, a primeira busca: a visão do endereço ou os últimos 7 dias
