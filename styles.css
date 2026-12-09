@@ -1103,7 +1103,6 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--text) !impo
 .col-store b { display: block; font-weight: 600; }
 .col-store small { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
 .col-menu { display: inline-block; font-size: 11px; font-weight: 600; color: var(--p2-text); background: var(--p2-soft); border-radius: 99px; padding: 0 7px; line-height: 17px; margin-left: 2px; white-space: nowrap; cursor: help; }
-.col-paused { display: inline-block; font-size: 11px; font-weight: 600; color: var(--c-merchant); background: var(--c-merchant-bg); border-radius: 99px; padding: 0 7px; line-height: 17px; margin-left: 2px; }
 .col-red { color: var(--c-timeout); font-weight: 650; }
 .col-gap { color: var(--c-merchant); font-size: 12px; font-weight: 600; }
 .col-app { color: var(--muted); font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 11.5px; }

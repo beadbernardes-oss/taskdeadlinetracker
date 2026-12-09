@@ -34,7 +34,6 @@ const DEFS = [
   ['Data gap', html`Cancellations of paid orders were found, but the API table has no paid orders for that merchant in the period. The two Hive sources disagree, so no rate is shown.`],
   ['Merchants with …', html`In the vendor table: how many of the vendor's merchants had at least one cancellation of that category.`],
   ['vs previous', html`Change against the period of the same length right before the selected one.`],
-  ['Paused', html`The merchant is paused on Keeta today.`],
 ];
 const CAT_LABEL = { timeout: 'Timeout API', merchant: 'Merchant', nopay: 'No payment', other: 'Other' };
 const BY = { 1: 'Customer', 2: 'Merchant', 3: 'Customer service', 4: 'System' };
@@ -828,7 +827,7 @@ export function Col() {
           <tr class=${`col-srow ${open ? 'open' : ''}`} data-id=${x.id} onClick=${(e) => { if (!e.target.closest('button') && !window.getSelection()?.toString()) toggle(); }}>
             <td class="col-x"><button type="button" class="btn btn-icon btn-xs" aria-expanded=${open} aria-label=${`${open ? 'Hide' : 'Show'} the cancelled orders of ${x.name}`} onClick=${toggle}><${Icon} n=${open ? 'down' : 'right'} s=${15} /></button></td>
             <td class="mono" data-k="id">${x.id}</td>
-            <td class="col-store"><b>${x.name}</b><small>${[x.brand && (x.brandId ? `${x.brand} (${x.brandId})` : x.brand), x.city, x.vendor].filter(Boolean).join(' · ')}${x.appId ? html` <span class="col-app">app ${x.appName && x.appName !== x.vendor ? `${x.appName} ` : ''}#${x.appId}</span>` : ''}${x.status === 'Paused' ? html` <span class="col-paused">Paused</span>` : ''}${cat === 'merchant' && menuOf(x) ? html` <span class="col-menu" title="This merchant's POS vendor integrates orders and menu with Keeta, so item availability can be kept in sync from the POS">Menu sync</span>` : ''}</small></td>
+            <td class="col-store"><b>${x.name}</b><small>${[x.brand && (x.brandId ? `${x.brand} (${x.brandId})` : x.brand), x.city, x.vendor].filter(Boolean).join(' · ')}${x.appId ? html` <span class="col-app">app ${x.appName && x.appName !== x.vendor ? `${x.appName} ` : ''}#${x.appId}</span>` : ''}${cat === 'merchant' && menuOf(x) ? html` <span class="col-menu" title="This merchant's POS vendor integrates orders and menu with Keeta, so item availability can be kept in sync from the POS">Menu sync</span>` : ''}</small></td>
             ${cols.map((c) => html`<td class=${`num ${c.key === 'cnt' ? 'col-strong' : ''}`} data-k=${c.key}>${cell(x, c.key)}</td>`)}
           </tr>
           ${open && html`<tr class="col-orow"><td colspan=${3 + cols.length}><${Orders} store=${x} range=${applied} cat=${cat} reason=${reason} /></td></tr>`}`; })}
