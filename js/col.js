@@ -334,35 +334,45 @@ const metrics = (stores, paid, shops) => {
 // Tabela "Cancellations by reason": na categoria, os motivos mais comuns; em Other, agrupados por quem cancelou;
 // em All, agrupados por categoria. Clicar num motivo filtra caixas, vendors e lojas.
 function ReasonTable({ reasons, cat, reason, onPick, all, onToggleAll }) {
-  const total = reasons.reduce((a, r) => a + r.cnt, 0);
+  const loading = reasons == null;
+  const list0 = loading ? [] : reasons;
+  const total = list0.reduce((a, r) => a + r.cnt, 0);
   const groupBy = cat === 'all' ? (r) => r.cat : cat === 'other' ? (r) => r.grp : null;
   const groupName = (g) => (cat === 'all' ? CAT_LABEL[g] : GRP_LABEL[g] || 'Not recorded');
   const groups = [];
   if (groupBy) {
     const m = new Map();
-    for (const r of reasons) { const g = groupBy(r); if (!m.has(g)) m.set(g, []); m.get(g).push(r); }
-    const order = cat === 'all' ? CAT_KEYS.filter((k) => m.has(k)) : [...m.keys()].sort((a, b) => m.get(b).reduce((s, r) => s + r.cnt, 0) - m.get(a).reduce((s, r) => s + r.cnt, 0));
-    for (const g of order) groups.push({ g, list: m.get(g), sum: m.get(g).reduce((s, r) => s + r.cnt, 0) });
+    for (const r of list0) { const g = groupBy(r); if (!m.has(g)) m.set(g, []); m.get(g).push(r); }
+    const order = cat === 'all' ? CAT_KEYS.filter((k) => m.has(k)) : [...m.keys()].sort((x, y) => m.get(y).reduce((t, r) => t + r.cnt, 0) - m.get(x).reduce((t, r) => t + r.cnt, 0));
+    for (const g of order) groups.push({ g, list: m.get(g), sum: m.get(g).reduce((t, r) => t + r.cnt, 0) });
   }
-  const hidden = groupBy ? groups.reduce((a, x) => a + Math.max(0, x.list.length - TOP_PER_GROUP), 0) : Math.max(0, reasons.length - TOP_REASONS);
-  const row = (r, base) => html`<tr class=${reason && reason.key === r.key ? 'on' : ''}>
-    <th scope="row"><button type="button" class="col-link" aria-pressed=${!!(reason && reason.key === r.key)} onClick=${() => onPick(r)}>${r.label}</button></th>
-    <td class="num">${n0(r.cnt)}</td>
-    <td class="num">${p1(pct(r.cnt, base))}</td>
-    <td class="num">${n0(r.shops)}</td>
-  </tr>`;
-  const shareHead = cat === 'all' ? '% of category' : cat === 'other' ? '% of group' : `% of ${CAT_LABEL[cat]}`;
-  return html`<section class="col-card">
+  // Mostra os principais; o motivo escolhido continua à vista mesmo fora deles
+  const cut = (list, n) => (all ? list : list.filter((r, i) => i < n || (reason && reason.key === r.key)));
+  const hidden = groupBy ? groups.reduce((a, x) => a + Math.max(0, x.list.length - TOP_PER_GROUP), 0) : Math.max(0, list0.length - TOP_REASONS);
+  const shareHead = cat === 'all' ? 'Share of category' : cat === 'other' ? 'Share of group' : `Share of ${CAT_LABEL[cat]}`;
+  const share = (n, base, on) => { const v = pct(n, base); return html`<td class="col-share"><span class="col-sbar" aria-hidden="true"><i class=${on ? 'on' : ''} style=${`width:${Math.max(0, Math.min(100, v || 0))}%`} /></span><span class="col-spct">${r1(v)}</span></td>`; };
+  const row = (r, base) => {
+    const on = !!(reason && reason.key === r.key);
+    // A linha inteira escolhe o motivo; o botão do nome continua para quem usa teclado
+    return html`<tr class=${`col-rrow ${on ? 'on' : ''}`} onClick=${(e) => { if (!e.target.closest('button')) onPick(r); }}>
+      <th scope="row"><button type="button" class="col-rbtn" aria-pressed=${on} onClick=${() => onPick(r)}>${r.label}</button></th>
+      ${share(r.cnt, base, on)}
+      <td class="num">${n0(r.cnt)}</td>
+      <td class="num col-rshops">${n0(r.shops)}</td>
+    </tr>`;
+  };
+  const skel = [0, 1, 2, 3].map(() => html`<tr class="col-rskel"><th scope="row"><span class="col-skel" /></th><td><span class="col-skel" /></td><td><span class="col-skel" /></td><td class="col-rshops"><span class="col-skel" /></td></tr>`);
+  return html`<section class="col-card col-rcard" aria-busy=${loading}>
     <div class="col-card-h"><h3>${cat === 'all' ? 'Cancellations by reason' : `${CAT_LABEL[cat]} cancellations by reason`}</h3>
-      <p class="small muted">${cat === 'other' ? 'Grouped by who cancelled. ' : cat === 'all' ? 'Grouped by category. ' : ''}Click a reason to see only its merchants and vendors.</p></div>
-    <div class="col-tablewrap"><table class="col-table col-rtable">
-      <thead><tr><th>Reason</th><th class="num">Cancellations</th><th class="num">${shareHead}</th><th class="num">Merchants</th></tr></thead>
-      <tbody>${groupBy
-        ? groups.map((x) => html`<tr class="col-grprow"><th scope="rowgroup">${groupName(x.g)}</th><td class="num">${n0(x.sum)}</td><td class="num">${cat === 'all' ? '' : p1(pct(x.sum, total))}</td><td />
-          </tr>${(all ? x.list : x.list.slice(0, TOP_PER_GROUP)).map((r) => row(r, x.sum))}`)
-        : (all ? reasons : reasons.slice(0, TOP_REASONS)).map((r) => row(r, total))}</tbody>
+      <p class="small muted">${cat === 'other' ? 'Grouped by who cancelled. ' : cat === 'all' ? 'Grouped by category. ' : ''}Click a reason to filter the boxes, vendors and merchants below by it.</p></div>
+    <div class="col-tablewrap"><table class=${`col-table col-rtable ${groupBy ? 'col-rgrouped' : ''}`}>
+      <thead><tr><th>Reason</th><th class="col-share">${shareHead}</th><th class="num">Cancellations</th><th class="num col-rshops">Merchants affected</th></tr></thead>
+      <tbody>${loading ? skel : groupBy
+        ? groups.map((x) => html`<tr class="col-grprow"><th scope="rowgroup">${groupName(x.g)}</th>${share(x.sum, total, false)}<td class="num">${n0(x.sum)}</td><td class="col-rshops" /></tr>
+          ${cut(x.list, TOP_PER_GROUP).map((r) => row(r, x.sum))}`)
+        : cut(list0, TOP_REASONS).map((r) => row(r, total))}</tbody>
     </table></div>
-    ${hidden > 0 && html`<button type="button" class="btn btn-ghost btn-sm col-more" onClick=${onToggleAll}>${all ? 'Show fewer reasons' : `Show all reasons (${n0(hidden)} more)`}</button>`}
+    ${!loading && hidden > 0 && html`<button type="button" class="btn btn-ghost btn-sm col-more" onClick=${onToggleAll}>${all ? 'Show fewer reasons' : `Show all reasons (${n0(hidden)} more)`}</button>`}
   </section>`;
 }
 
@@ -733,7 +743,7 @@ export function Col() {
       ${kpiBoxes().map((b) => html`<div class="col-kpi" data-id=${b.id} data-c=${b.red ? 'timeout' : null}><span>${b.label}</span><b>${b.value}</b><small>${b.note}</small>${b.delta && html`<small class="col-delta">${b.delta}</small>`}</div>`)}
     </div>
 
-    ${Array.isArray(reasons) && reasons.length > 0 && html`<${ReasonTable} reasons=${reasons} cat=${cat} reason=${reason} onPick=${pickReason} all=${allReasons} onToggleAll=${() => setAllReasons(!allReasons)} />`}
+    ${reasons !== 'off' && !(Array.isArray(reasons) && !reasons.length) && html`<${ReasonTable} reasons=${reasons} cat=${cat} reason=${reason} onPick=${pickReason} all=${allReasons} onToggleAll=${() => setAllReasons(!allReasons)} />`}
 
     ${vendors.length > 0 && html`<section class="col-card">
       <div class="col-card-h"><h3>${reason ? `“${reason.label}” by POS vendor` : VENDOR_TITLE[cat]}</h3><p class="small muted">Click a vendor to see only its merchants.</p></div>

@@ -1096,13 +1096,24 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--text) !impo
 .col-link:hover, .col-link[aria-pressed="true"] { color: var(--accent); text-decoration-color: currentColor; }
 .col-vtable tbody tr:hover > * { background: var(--surface-2); }
 /* Tabela de motivos (segundo nível das categorias) */
-.col-rtable tbody tr:hover > * { background: var(--surface-2); }
-.col-rtable tr.on > * { background: var(--accent-soft); }
-.col-rtable tbody th[scope="row"] { padding-left: 28px; font-weight: 500; }
-.col-grprow > * { background: var(--surface-2); font-size: 12px; font-weight: 650; color: var(--text); text-transform: uppercase; letter-spacing: .03em; }
-.col-grprow:hover > * { background: var(--surface-2) !important; }
-.col-rchip { align-self: center; max-width: 320px; }
-.col-rchip { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.col-rtable th:first-child { min-width: 240px; }
+.col-rtable .col-share { width: 42%; white-space: nowrap; }
+.col-sbar { display: inline-block; vertical-align: middle; width: calc(100% - 64px); height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.col-sbar i { display: block; height: 100%; border-radius: inherit; background: var(--border-strong); transition: width .2s ease-out; }
+.col-sbar i.on { background: var(--accent); }
+.col-spct { display: inline-block; vertical-align: middle; width: 56px; text-align: right; font-variant-numeric: tabular-nums; }
+.col-rrow { cursor: pointer; }
+.col-rrow:hover > * { background: var(--surface-2); }
+.col-rrow.on > * { background: var(--accent-soft); }
+.col-rbtn { border: 0; background: none; padding: 0; font: inherit; font-weight: 500; color: var(--text); cursor: pointer; text-align: left; }
+.col-rbtn:hover { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+.col-rrow.on .col-rbtn { color: var(--accent); font-weight: 600; }
+.col-rgrouped tbody th[scope="row"] { padding-left: 30px; }
+.col-grprow > * { background: var(--surface-2); }
+.col-grprow th { font-size: 12px; font-weight: 650; color: var(--text); text-transform: uppercase; letter-spacing: .03em; }
+.col-grprow td { font-weight: 600; }
+.col-rskel .col-skel { display: block; height: 12px; margin: 3px 0; }
+.col-rchip { align-self: center; max-width: 320px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .col-vtable tr.on > * { background: var(--accent-soft); }
 .col-more { margin: 6px 12px 4px; }
 .col-note { margin: 4px 16px 10px; color: var(--muted); font-size: 13px; }
@@ -1158,9 +1169,12 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--text) !impo
   /* No celular, a tabela mostra só loja, categoria e taxa; o resto fica no detalhe */
   .col-stable [data-k="id"], .col-stable [data-k="paid"], .col-stable [data-k="merchant"], .col-stable [data-k="nopay"],
   .col-vtable [data-k="timeoutShops"], .col-vtable [data-k="paid"], .col-otable .col-oid, .col-otable .col-oby { display: none; }
+  .col-rtable .col-rshops { display: none; }
+  .col-rtable th:first-child { min-width: 150px; }
+  .col-rtable .col-share { width: 38%; }
   .col-defs dl { position: fixed; top: auto; left: 12px; right: 12px; bottom: 76px; width: auto; max-height: 60vh; overflow: auto; grid-template-columns: 1fr; }
   .col-store { min-width: 140px; }
   .col-stable th, .col-stable td { padding-left: 6px; padding-right: 6px; }
   .col-stable thead th { white-space: normal; }
 }
-@media (prefers-reduced-motion: reduce) { .col-skel, .col-skel-kpi { animation: none; } .col-sort .ic { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .col-sbar i { transition: none; } .col-skel, .col-skel-kpi { animation: none; } .col-sort .ic { transition: none; } }
