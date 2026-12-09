@@ -969,7 +969,7 @@ details summary { cursor: pointer; color: var(--muted); margin-bottom: 6px; }
 
 /* ---------- Cancelled Order Lens ---------- */
 .col { --c-timeout: var(--p0-text); --c-timeout-bg: var(--danger-soft); --c-merchant: var(--p1-text); --c-merchant-bg: var(--warn-soft);
-  display: flex; flex-direction: column; gap: 14px; }
+  display: flex; flex-direction: column; gap: 24px; }
 .col .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .col .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .col code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 0 4px; }
@@ -979,7 +979,14 @@ details summary { cursor: pointer; color: var(--muted); margin-bottom: 6px; }
 .col-f > span { font-size: 12px; font-weight: 600; color: var(--muted); }
 .col-f > span i { font-style: normal; font-weight: 500; color: var(--faint); }
 .col-f select { width: 150px; }
-.col-f-q { flex: 1 1 240px; }
+.col-f-q { flex: 0 1 520px; min-width: 240px; }
+/* Grupos de resultado: resumo (período + caixas) e o que explica (motivos + vendors) */
+.col-summary { display: flex; flex-direction: column; gap: 8px; }
+.col-drivers { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+.col-drivers > .col-card { margin: 0; }
+@media (min-width: 1500px) {
+  .col-drivers:has(> .col-card + .col-card) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .col-input { height: 36px; }
 .col-q { position: relative; display: flex; align-items: center; }
 .col-q > .ic { position: absolute; left: 10px; color: var(--faint); pointer-events: none; }
@@ -1002,7 +1009,7 @@ details summary { cursor: pointer; color: var(--muted); margin-bottom: 6px; }
 .col-defs dl { position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; width: min(680px, calc(100vw - 48px)); display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 7px 14px; margin: 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-lg); }
 .col-defs dt { font-weight: 600; color: var(--text); }
 .col-defs dd { margin: 0; line-height: 1.5; }
-.col-scope { margin: -4px 0 -6px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.col-scope { margin: 0; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .col-scope b { color: var(--text); font-weight: 600; }
 .col-problem { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-radius: var(--r); background: var(--danger-soft); color: var(--p0-text); font-size: 13px; }
 .col-problem details { flex-basis: 100%; color: var(--muted); }

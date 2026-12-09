@@ -738,11 +738,14 @@ export function Col() {
         <div class="col-nomatch-actions">${Object.keys(BY_MODES).filter((k) => k !== applied.by).map((k) => html`<button type="button" class="btn btn-sm" onClick=${() => { setBy(k); run({ ...applied, by: k }); }}>Search “${applied.q}” as ${BY_MODES[k]}</button>`)}</div>
       </section>`
     : html`
+    <div class="col-summary">
     <p class="col-scope" aria-live="polite">Showing <b>${rangeLabel(applied)}</b> · ${scopeLabel}${busy ? ' · updating…' : ''}</p>
     <div class=${`col-kpis ${cat === 'all' ? 'col-kpis-all' : 'col-kpis-cat'} ${busy ? 'is-busy' : ''}`}>
       ${kpiBoxes().map((b) => html`<div class="col-kpi" data-id=${b.id} data-c=${b.red ? 'timeout' : null}><span>${b.label}</span><b>${b.value}</b><small>${b.note}</small>${b.delta && html`<small class="col-delta">${b.delta}</small>`}</div>`)}
     </div>
+    </div>
 
+    <div class="col-drivers">
     ${reasons !== 'off' && !(Array.isArray(reasons) && !reasons.length) && html`<${ReasonTable} reasons=${reasons} cat=${cat} reason=${reason} onPick=${pickReason} all=${allReasons} onToggleAll=${() => setAllReasons(!allReasons)} />`}
 
     ${vendors.length > 0 && html`<section class="col-card">
@@ -759,6 +762,7 @@ export function Col() {
       </table></div>
       ${vendors.length > 6 && html`<button type="button" class="btn btn-ghost btn-sm col-more" onClick=${() => setAllVendors(!allVendors)}>${allVendors ? 'Show fewer vendors' : `Show all ${vendors.length} vendors`}</button>`}
     </section>`}
+    </div>
 
     <section class="col-card col-scard">
       <div class="col-card-h col-card-row">
