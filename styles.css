@@ -1102,6 +1102,7 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--text) !impo
 .col-sbar i { display: block; height: 100%; border-radius: inherit; background: var(--border-strong); transition: width .2s ease-out; }
 .col-sbar i.on { background: var(--accent); }
 .col-spct { display: inline-block; vertical-align: middle; width: 56px; text-align: right; font-variant-numeric: tabular-nums; }
+.col-sof { margin-left: 6px; font-size: 11.5px; font-weight: 500; color: var(--muted); text-transform: none; letter-spacing: 0; }
 .col-rrow { cursor: pointer; }
 .col-rrow:hover > * { background: var(--surface-2); }
 .col-rrow.on > * { background: var(--accent-soft); }

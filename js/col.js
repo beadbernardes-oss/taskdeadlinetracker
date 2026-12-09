@@ -350,7 +350,7 @@ function ReasonTable({ reasons, cat, reason, onPick, all, onToggleAll }) {
   const cut = (list, n) => (all ? list : list.filter((r, i) => i < n || (reason && reason.key === r.key)));
   const hidden = groupBy ? groups.reduce((a, x) => a + Math.max(0, x.list.length - TOP_PER_GROUP), 0) : Math.max(0, list0.length - TOP_REASONS);
   const shareHead = cat === 'all' ? 'Share of category' : cat === 'other' ? 'Share of group' : `Share of ${CAT_LABEL[cat]}`;
-  const share = (n, base, on) => { const v = pct(n, base); return html`<td class="col-share"><span class="col-sbar" aria-hidden="true"><i class=${on ? 'on' : ''} style=${`width:${Math.max(0, Math.min(100, v || 0))}%`} /></span><span class="col-spct">${r1(v)}</span></td>`; };
+  const share = (n, base, on, suffix) => { const v = pct(n, base); return html`<td class="col-share"><span class="col-sbar" aria-hidden="true"><i class=${on ? 'on' : ''} style=${`width:${Math.max(0, Math.min(100, v || 0))}%`} /></span><span class="col-spct">${r1(v)}</span>${suffix && html`<span class="col-sof">${suffix}</span>`}</td>`; };
   const row = (r, base) => {
     const on = !!(reason && reason.key === r.key);
     // A linha inteira escolhe o motivo; o botão do nome continua para quem usa teclado
@@ -368,7 +368,7 @@ function ReasonTable({ reasons, cat, reason, onPick, all, onToggleAll }) {
     <div class="col-tablewrap"><table class=${`col-table col-rtable ${groupBy ? 'col-rgrouped' : ''}`}>
       <thead><tr><th>Reason</th><th class="col-share">${shareHead}</th><th class="num">Cancellations</th><th class="num col-rshops">Merchants affected</th></tr></thead>
       <tbody>${loading ? skel : groupBy
-        ? groups.map((x) => html`<tr class="col-grprow"><th scope="rowgroup">${groupName(x.g)}</th>${share(x.sum, total, false)}<td class="num">${n0(x.sum)}</td><td class="col-rshops" /></tr>
+        ? groups.map((x) => html`<tr class="col-grprow"><th scope="rowgroup">${groupName(x.g)}</th>${share(x.sum, total, false, cat === 'all' ? 'of all' : 'of Other')}<td class="num">${n0(x.sum)}</td><td class="col-rshops" /></tr>
           ${cut(x.list, TOP_PER_GROUP).map((r) => row(r, x.sum))}`)
         : cut(list0, TOP_REASONS).map((r) => row(r, total))}</tbody>
     </table></div>
