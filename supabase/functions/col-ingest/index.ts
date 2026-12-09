@@ -101,7 +101,10 @@ Deno.serve(async (req) => {
   if (b.op === 'meta') {
     const data = b.data && typeof b.data === 'object' && !Array.isArray(b.data) ? b.data : null;
     if (!data || JSON.stringify(data).length > 20_000) return fail('bad meta');
-    const { error } = await sb.from('col_sync').upsert({ user_id: uid, data, updated_at: new Date().toISOString() });
+    // Junta com o que já existe: a sincronização diária e a lista de vendors com menu chegam em envios separados
+    const { data: old } = await sb.from('col_sync').select('data').eq('user_id', uid).maybeSingle();
+    const merged = { ...(old?.data || {}), ...data };
+    const { error } = await sb.from('col_sync').upsert({ user_id: uid, data: merged, updated_at: new Date().toISOString() });
     if (error) return fail(error.message, 500);
     return Response.json({ ok: true });
   }

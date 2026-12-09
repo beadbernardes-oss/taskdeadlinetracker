@@ -19,10 +19,10 @@ const CATS = [
   { value: 'all', label: 'All' },
 ];
 const CAT_KEYS = CATS.map((c) => c.value);
-const HEARTBEAT = 5046; // sem sinal da integração: loja pausada sozinha
+const HEARTBEAT = 5046; // o aparelho de pedidos da loja (Order Manager ou app) parou de dar sinal: loja pausada sozinha
 // Como cada categoria e cada número é contado (aparece no "How it's counted")
 const DEFS = [
-  ['Timeout API', html`Paid order the merchant did not accept before the timeout (code 5042), or cancelled because the integration stopped sending a heartbeat and the merchant was auto-paused (code 5046, shown as <b>no heartbeat</b>). Usually an integration problem.`],
+  ['Timeout API', html`Paid order the merchant did not accept before the timeout (code 5042), or cancelled because the store's order device (Keeta Order Manager or the app) stopped sending a heartbeat and the store was auto-paused (code 5046, shown as <b>no heartbeat</b>). 5042 usually points to the integration; 5046 to the device or the connection at the store.`],
   ['Merchant', html`Paid order cancelled by the merchant.`],
   ['No payment', html`The order was never paid (payment failed, timed out or the customer gave up). The merchant never received it.`],
   ['Other', html`Paid order cancelled by the customer, customer service, the courier or the system for any other reason.`],
@@ -43,7 +43,7 @@ const BY = { 1: 'Customer', 2: 'Merchant', 3: 'Customer service', 4: 'System' };
 const REASON = {
   5041: 'Not paid in time', 504501: 'Payment failed', 504502: 'Customer cancelled the payment', 5045: 'Payment failed or cancelled by the customer',
   5030: 'Payment blocked by risk control', 5010: 'Customer cancelled the order', 5011: 'Customer asked for a refund',
-  5042: 'Not accepted before timeout', 5046: 'No heartbeat from the integration: store auto-paused, open orders cancelled',
+  5042: 'Not accepted before timeout', 5046: 'No heartbeat from the order device (Order Manager or app): store auto-paused, open orders cancelled',
   5020: 'Courier cancelled several times', 5043: 'No courier accepted', 5044: 'Courier reported the store as closed', 5051: 'Wrong store address',
   5052: 'Customer did not pick up', 5053: 'Wrong delivery address', 5054: 'Customer refused the order', 5055: 'Courier had a problem on the way',
   5056: 'Courier had a problem on the way', 5057: 'Returned for force majeure', 5062: 'Order not completed for too long',
@@ -301,6 +301,7 @@ const SevKey = ({ v, label }) => (v == null ? null : html`<span class="col-sevke
 // Taxas: na tabela de lojas, uma casa; nas caixas e na tabela de vendors (valores pequenos), duas
 const r1 = (v) => (v == null ? '–' : v > 0 && v < 0.1 ? '<0.1%' : `${v.toFixed(1)}%`);
 const r2 = (v) => (v == null ? '–' : `${v.toFixed(2)}%`);
+const normName = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
 // ---------- Motivos (segundo nível das categorias) ----------
 // Em Other, os motivos ficam agrupados por quem cancelou
@@ -313,7 +314,7 @@ const TOP_REASONS = 6; const TOP_PER_GROUP = 3;
 // ---------- Painel ----------
 const COL_ORDER = ['paid', 'cnt', 'timeout', 'merchant', 'other', 'nopay', 'rate'];
 const COL_TIP = {
-  paid: 'Orders paid through the API in the period', timeout: 'Not accepted before timeout, or no heartbeat from the integration',
+  paid: 'Orders paid through the API in the period', timeout: 'Not accepted before timeout, or no heartbeat from the order device',
   merchant: 'Cancelled by the merchant', other: 'Paid orders cancelled for other reasons', nopay: 'Order was never paid',
 };
 const VCOLS = [{ key: 'withCnt' }, { key: 'cnt' }, { key: 'base' }, { key: 'rate' }];
@@ -539,6 +540,13 @@ export function Col() {
   const cntOf = (x) => (reason ? (reasonStores ? reasonStores.get(x.id) || 0 : 0) : CNT[cat](x));
 
   const pool = useMemo(() => (res ? res.stores.filter((x) => !vendor || x.vendor === vendor) : []), [res, vendor]);
+  // POS vendors com integração de pedido + menu (lista do KM, guardada na sincronização): por app ID ou, sem ele, pelo nome
+  const menuOf = useMemo(() => {
+    const list = Array.isArray(meta?.menuVendors) ? meta.menuVendors : [];
+    const ids = new Set(list.filter((v) => v.a).map((v) => String(v.a)));
+    const names = new Set(list.map((v) => normName(v.n)).filter(Boolean));
+    return (x) => (x.appId && ids.has(String(x.appId))) || names.has(normName(x.vendor));
+  }, [meta]);
 
   const rows = useMemo(() => {
     const list = pool.filter((x) => (cat === 'all' && !reason ? x.all > 0 : cntOf(x) > 0)).map((x) => {
@@ -585,7 +593,7 @@ export function Col() {
     return { ...metrics(pp, v ? v.paid : prev.paid, v ? v.shops : prev.shops), range: prev.range };
   }, [prev, vendor]);
 
-  // Quantos timeouts foram por falta de sinal da integração (5046), no mesmo escopo das caixas
+  // Quantos timeouts foram por falta de sinal do aparelho de pedidos (5046), no mesmo escopo das caixas
   useEffect(() => {
     if (!res || !applied) return undefined;
     let live = true; setHb(null);
@@ -820,7 +828,7 @@ export function Col() {
           <tr class=${`col-srow ${open ? 'open' : ''}`} data-id=${x.id} onClick=${(e) => { if (!e.target.closest('button') && !window.getSelection()?.toString()) toggle(); }}>
             <td class="col-x"><button type="button" class="btn btn-icon btn-xs" aria-expanded=${open} aria-label=${`${open ? 'Hide' : 'Show'} the cancelled orders of ${x.name}`} onClick=${toggle}><${Icon} n=${open ? 'down' : 'right'} s=${15} /></button></td>
             <td class="mono" data-k="id">${x.id}</td>
-            <td class="col-store"><b>${x.name}</b><small>${[x.brand && (x.brandId ? `${x.brand} (${x.brandId})` : x.brand), x.city, x.vendor].filter(Boolean).join(' · ')}${x.appId ? html` <span class="col-app">app ${x.appName && x.appName !== x.vendor ? `${x.appName} ` : ''}#${x.appId}</span>` : ''}${x.status === 'Paused' ? html` <span class="col-paused">Paused</span>` : ''}</small></td>
+            <td class="col-store"><b>${x.name}</b><small>${[x.brand && (x.brandId ? `${x.brand} (${x.brandId})` : x.brand), x.city, x.vendor].filter(Boolean).join(' · ')}${x.appId ? html` <span class="col-app">app ${x.appName && x.appName !== x.vendor ? `${x.appName} ` : ''}#${x.appId}</span>` : ''}${x.status === 'Paused' ? html` <span class="col-paused">Paused</span>` : ''}${cat === 'merchant' && menuOf(x) ? html` <span class="col-menu" title="This merchant's POS vendor integrates orders and menu with Keeta, so item availability can be kept in sync from the POS">Menu sync</span>` : ''}</small></td>
             ${cols.map((c) => html`<td class=${`num ${c.key === 'cnt' ? 'col-strong' : ''}`} data-k=${c.key}>${cell(x, c.key)}</td>`)}
           </tr>
           ${open && html`<tr class="col-orow"><td colspan=${3 + cols.length}><${Orders} store=${x} range=${applied} cat=${cat} reason=${reason} /></td></tr>`}`; })}

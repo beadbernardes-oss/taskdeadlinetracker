@@ -239,6 +239,42 @@ async function main() {
   const covered = window.filter((d) => state.days[d]);
   await send({ op: 'meta', data: { syncedAt: new Date().toISOString(), from: covered[0] || first, to: last, days: covered.length, shops: shops.length, window: WINDOW } });
   log(`ok · ${covered.length}/${WINDOW} dias na base`);
+  await syncMenuVendors();
 }
 
-main().catch((e) => { log(`ERRO: ${e.message}`); process.exitCode = 1; });
+// ---------- POS vendors com integração de pedido + menu (tabela de providers no KM) ----------
+// Lê a visão "ProvidersDone" com o CLI do学城 (oa-skills) e guarda nome + app ID na situação da sincronização.
+// Se o CLI ou o login falhar, mantém a lista anterior (não derruba a sincronização).
+const MENU_TABLE = '2748383400'; const MENU_VIEW = '365292209575';
+const COL_INTEGRATIONS = 59735027569; const COL_NAME = 2; const COL_APP = 96580078203419;
+function oaSkills(args) {
+  return new Promise((resolve, reject) => {
+    execFile('cmd.exe', ['/d', '/c', 'oa-skills', ...args], { encoding: 'utf8', timeout: 180_000, maxBuffer: 20 * 1024 * 1024, windowsHide: true }, (err, stdout) => (err ? reject(err) : resolve(stdout)));
+  });
+}
+async function syncMenuVendors() {
+  try {
+    const out = await oaSkills(['citadel-database', 'queryTableData', '--tableId', MENU_TABLE, '--viewId', MENU_VIEW, '--pageSize', '500']);
+    const f = (out.match(/([A-Za-z]:\\[^\r\n]*?rows\.ndjson)/) || [])[1];
+    if (!f || !existsSync(f)) throw new Error('resposta sem arquivo de linhas');
+    const text = (c) => (c.textCellValue || []).map((t) => t.value || '').join('').replace(/\u200b/g, '').trim();
+    const list = [];
+    for (const line of readFileSync(f, 'utf8').split('\n')) {
+      if (!line.trim()) continue;
+      const cells = Object.fromEntries(JSON.parse(line).cellData.map((c) => [c.colId, c]));
+      const kinds = cells[COL_INTEGRATIONS]?.multipleSelectCellValue || [];
+      if (!kinds.includes('Order') || !kinds.includes('Menu')) continue;
+      const n = cells[COL_NAME] ? text(cells[COL_NAME]) : '';
+      const a = cells[COL_APP]?.numberCellValue || null;
+      if (n || a) list.push({ n, a });
+    }
+    if (!list.length) throw new Error('nenhum vendor com Order + Menu');
+    await send({ op: 'meta', data: { menuVendors: list, menuVendorsAt: new Date().toISOString() } });
+    log(`vendors com menu: ${list.length}`);
+  } catch (e) {
+    log(`vendors com menu: não atualizou (${e.message.split('\n')[0]}), mantém a lista anterior`);
+  }
+}
+
+const ONLY_MENU = process.argv.includes('--menu'); // só atualiza a lista de vendors com menu
+if (ONLY_MENU) { if (!DRY) TOKEN = token(); syncMenuVendors(); } else main().catch((e) => { log(`ERRO: ${e.message}`); process.exitCode = 1; });
